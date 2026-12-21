@@ -5,24 +5,19 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import org.gradle.testkit.runner.TaskOutcome.SUCCESS
 import org.gradle.testkit.runner.TaskOutcome.UP_TO_DATE
+import java.io.File
 
 class ConfigurationCacheFunctionalTest : StringSpec({
     "CI branch changes refresh the file without reconfiguring the build" {
         withProject {
             repository().use { it.commitChange() }
             val ci = mapOf("CI" to "true", "GITHUB_REF_NAME" to "develop")
-            runner(TASK, environment = ci, buildCache = false).build()
-            properties()["git.branch"] shouldBe "develop"
-
-            val pr = ci + ("GITHUB_HEAD_REF" to "feature")
-            val changed = runner(TASK, environment = pr, buildCache = false).build()
-            changed.output shouldContain "Configuration cache entry reused"
-            changed.task(":$TASK")?.outcome shouldBe SUCCESS
-            properties()["git.branch"] shouldBe "feature"
-
-            val local = runner(TASK, buildCache = false).build()
-            local.output shouldContain "Configuration cache entry reused"
+            runner(TASK, buildCache = false).build()
             properties()["git.branch"] shouldBe "main"
+
+            assertBranchOnReuse("develop", ci)
+            assertBranchOnReuse("feature", ci + ("GITHUB_HEAD_REF" to "feature"))
+            assertBranchOnReuse("main", emptyMap())
         }
     }
 
@@ -38,7 +33,7 @@ class ConfigurationCacheFunctionalTest : StringSpec({
         }
     }
 
-    "an absent branch override falls back to the current CI branch" {
+    "removing a provider override restores CI branch tracking" {
         withProject {
             configure("tasks.named('$TASK') { branchName.set(providers.environmentVariable('BRANCH_OVERRIDE')) }")
             repository().use { it.commitChange() }
@@ -46,9 +41,34 @@ class ConfigurationCacheFunctionalTest : StringSpec({
             runner(TASK, environment = ci, buildCache = false).build()
             properties()["git.branch"] shouldBe "one"
 
-            val changed = runner(TASK, environment = ci + ("TRAVIS_BRANCH" to "two"), buildCache = false).build()
-            changed.output shouldContain "Configuration cache entry reused"
-            properties()["git.branch"] shouldBe "two"
+            assertBranchOnReuse("release", ci + ("BRANCH_OVERRIDE" to "release"))
+            assertBranchOnReuse("one", ci)
+            assertBranchOnReuse("two", ci + ("TRAVIS_BRANCH" to "two"))
+        }
+    }
+
+    "custom paths survive a local branch switch at the same commit" {
+        withProject {
+            configure("""
+                tasks.named('$TASK') {
+                    dotGitDirectory.set(layout.projectDirectory.dir('checkout/.git'))
+                    output.set(layout.buildDirectory.file('custom/git.properties'))
+                }
+            """.trimIndent())
+            val output = "build/custom/git.properties"
+            resolve("checkout").repository().use { git ->
+                val commit = git.commitChange()
+                runner(TASK, buildCache = false).build()
+                properties(output)["git.branch"] shouldBe "main"
+
+                git.checkout().setCreateBranch(true).setName("feature").call()
+                val changed = runner(TASK, buildCache = false).build()
+                changed.output shouldContain "Configuration cache entry reused"
+                changed.task(":$TASK")?.outcome shouldBe SUCCESS
+                properties(output)["git.commit.id"] shouldBe commit.name
+                properties(output)["git.branch"] shouldBe "feature"
+                resolve(GENERATED).exists() shouldBe false
+            }
         }
     }
 
@@ -72,3 +92,10 @@ class ConfigurationCacheFunctionalTest : StringSpec({
         }
     }
 })
+
+private fun File.assertBranchOnReuse(expected: String, environment: Map<String, String>) {
+    val result = runner(TASK, environment = environment, buildCache = false).build()
+    result.output shouldContain "Configuration cache entry reused"
+    result.task(":$TASK")?.outcome shouldBe SUCCESS
+    properties()["git.branch"] shouldBe expected
+}

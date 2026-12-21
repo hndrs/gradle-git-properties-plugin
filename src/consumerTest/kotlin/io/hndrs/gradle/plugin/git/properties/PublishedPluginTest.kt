@@ -6,6 +6,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import org.eclipse.jgit.api.Git
 import org.gradle.testkit.runner.GradleRunner
+import org.gradle.testkit.runner.TaskOutcome.SUCCESS
 import org.gradle.testkit.runner.TaskOutcome.UP_TO_DATE
 import java.io.File
 import kotlin.io.path.createTempDirectory
@@ -39,7 +40,9 @@ class PublishedPluginTest : StringSpec({
                 }
 
                 // Resolve the plugin marker and its runtime dependencies without TestKit classpath injection.
+                val ci = System.getenv() + ("GITLAB_CI" to "true")
                 val runner = GradleRunner.create().withProjectDir(root)
+                    .withEnvironment(ci + ("CI_COMMIT_REF_NAME" to "main"))
                     .apply { System.getProperty("testGradleVersion")?.let { withGradleVersion(it) } }
                     .withArguments("classes", "--configuration-cache", "--configuration-cache-problems=fail",
                         "-Dorg.gradle.unsafe.isolated-projects=true", "--stacktrace")
@@ -47,7 +50,14 @@ class PublishedPluginTest : StringSpec({
                 val second = runner.build()
                 second.output shouldContain "Configuration cache entry reused"
                 second.task(":generateGitProperties")?.outcome shouldBe UP_TO_DATE
-                root.resolve("build/resources/main/git.properties").readLines() shouldContain "git.commit.id=${commit.name}"
+                val output = root.resolve("build/resources/main/git.properties")
+                output.readLines() shouldContain "git.commit.id=${commit.name}"
+                output.readLines() shouldContain "git.branch=main"
+
+                val changed = runner.withEnvironment(ci + ("CI_COMMIT_REF_NAME" to "feature")).build()
+                changed.output shouldContain "Configuration cache entry reused"
+                changed.task(":generateGitProperties")?.outcome shouldBe SUCCESS
+                output.readLines() shouldContain "git.branch=feature"
             } finally {
                 root.deleteRecursively()
             }
