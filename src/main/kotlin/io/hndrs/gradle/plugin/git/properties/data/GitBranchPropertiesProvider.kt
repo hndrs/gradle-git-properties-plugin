@@ -16,10 +16,9 @@ class GitBranchPropertiesProvider(
     }
 
     private fun resolveBranchName(): String? {
-        return CI_ENV_BRANCH_MAPPING.entries.firstNotNullOfOrNull {
-            if (EnvProvider.getEnv(it.key) != null) {
-                it.value.firstNotNullOfOrNull { EnvProvider.getEnv(it) }
-            } else null
+        return CI_ENV_BRANCH_MAPPING.entries.firstNotNullOfOrNull { (ci, variables) ->
+            if (EnvProvider.getEnv(ci).isNullOrBlank()) return@firstNotNullOfOrNull null
+            variables.firstNotNullOfOrNull { EnvProvider.getEnv(it)?.takeIf(String::isNotBlank) }
         }
     }
 

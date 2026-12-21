@@ -1,8 +1,10 @@
 package io.hndrs.gradle.plugin.git.properties
 
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.engine.spec.tempfile
 import io.kotest.matchers.shouldBe
 import java.io.File
+import java.util.Properties
 
 class PropertiesFileWriterTest : StringSpec({
 
@@ -49,6 +51,16 @@ class PropertiesFileWriterTest : StringSpec({
                                     """.trimIndent()
 
         tempFile.delete()
+    }
+
+    "round trips commit text through Java Properties without creating extra keys" {
+        val file = tempfile()
+        val message = "  Grüße 🚀\tC:\\temp\\u1234\r\nsubject\rnext=value\u000cend\\"
+        PropertiesFileWriter(mapOf("git.commit.message.full" to message, "git.branch" to "main")).writeTo(file)
+
+        val loaded = file.inputStream().use { Properties().apply { load(it) } }
+        loaded.stringPropertyNames() shouldBe setOf("git.commit.message.full", "git.branch")
+        loaded.getProperty("git.commit.message.full") shouldBe message
     }
 
     "sorts properties by key (asc)" {

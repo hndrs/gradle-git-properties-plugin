@@ -60,14 +60,13 @@ abstract class GenerateGitPropertiesTask @Inject constructor(
     @TaskAction
     fun generateGitProperties() {
         runCatching {
-            val git = Git.open(dotGitDirectory.asFile.get())
-            val properties = GitPropertiesProviderChain.of(
-                GitBranchPropertiesProvider(git, branchName.orNull),
-                GitConfigPropertiesProvider(git),
-                GitLogPropertiesProvider(git),
-                BuildHostPropertiesProvider(),
-            ).get().also {
-                git.close()
+            val properties = Git.open(dotGitDirectory.asFile.get()).use { git ->
+                GitPropertiesProviderChain.of(
+                    GitBranchPropertiesProvider(git, branchName.orNull),
+                    GitConfigPropertiesProvider(git),
+                    GitLogPropertiesProvider(git),
+                    BuildHostPropertiesProvider(),
+                ).get()
             }
 
             PropertiesFileWriter(properties).writeTo(output.asFile.get())
