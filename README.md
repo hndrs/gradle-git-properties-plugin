@@ -93,8 +93,7 @@ Both properties use annotated and lightweight tags available in the local checko
   in shallow CI checkouts. Uncommitted changes do not affect the description.
 
 Adding, moving or removing a tag can change the output even when the commit stays the same.
-For consistent results, finish fetching tags before running the build. When both properties
-are selected, the plugin retries once if it detects a tag change during generation.
+For consistent results, finish fetching or updating tags before running the build.
 To skip tag lookups, add `excludeKeys.addAll("git.tags", "git.commit.id.describe")`
 to the `gitProperties` block.
 
