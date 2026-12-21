@@ -1,75 +1,112 @@
-name: Gradle
+name: CI
 
-# Controls when the action will run.
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   pull_request:
-    branches: [ main ]
-  # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
+  workflow_call:
 
-# A workflow run is made up of one or more jobs that can run sequentially or in parallel
+permissions:
+  contents: read
+
 jobs:
-  check:
+  build:
+    name: Build & Unit Tests
     runs-on: ubuntu-latest
-
     steps:
-      - name: Git Checkout
-        uses: actions/checkout@v3
+      - &checkout
+        name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-
-      - name: Setup Java
-        uses: actions/setup-java@v3
+      - &java
+        name: Set up Java 17
+        uses: &setup-java actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 17
+      - &gradle
+        name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
-      - name: Setup Build Cache
-        uses: actions/cache@v3
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*') }}
-          restore-keys: |
-            ${{ runner.os }}-gradle-
-      - name: Check
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}  # Needed to get PR information, if any
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      - name: Build plugin and run unit tests
+        run: ./gradlew build -x functionalTest
+
+      - name: Check the included build
+        working-directory: example
         run: |
-          ./gradlew check jacocoTestReport sonar
-  integration:
-    runs-on: ubuntu-latest
+          ./gradlew generateGitProperties --build-cache --configuration-cache
+          grep -Fx "git.commit.id=$(git rev-parse HEAD)" build/resources/main/git.properties
 
-    steps:
-      - name: Git Checkout
-        uses: actions/checkout@v3
+      - name: Save unit test results for coverage and SonarQube
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          fetch-depth: 0
+          name: unit-results
+          path: |
+            build/jacoco/test.exec
+            build/test-results/test/*.xml
+          if-no-files-found: error
+          retention-days: 7
 
-      - name: Setup Java
-        uses: actions/setup-java@v3
+  compatibility:
+    name: Functional & Consumer Tests (Gradle ${{ matrix.gradle }}, Java ${{ matrix.java }})
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        gradle: ["8.14.9", "9.0.0", "Wrapper"]
+        java: [17, 21]
+        # Running Gradle on Java 25 requires Gradle 9.1 or newer.
+        include:
+          - gradle: Wrapper
+            java: 25
+    runs-on: ubuntu-latest
+    steps:
+      - *checkout
+      - *java
+      - name: Set up Java ${{ matrix.java }} for compatibility tests
+        if: matrix.java != 17
+        uses: *setup-java
         with:
           distribution: temurin
-          java-version: 17
+          java-version: ${{ matrix.java }}
+      - *gradle
 
-      - name: Setup Build Cache
-        uses: actions/cache@v3
+      - name: Select Gradle ${{ matrix.gradle }} for TestKit
+        if: matrix.gradle != 'Wrapper'
+        run: echo "ORG_GRADLE_PROJECT_testGradleVersion=${{ matrix.gradle }}" >> "$GITHUB_ENV"
+
+      - name: Run functional tests
+        id: functional
+        run: ./gradlew functionalTest
+
+      - name: Run consumer tests against the published plugin
+        if: ${{ !cancelled() && steps.functional.outcome != 'skipped' }}
+        run: ./gradlew consumerTest
+
+      - name: Restore unit test results
+        if: matrix.gradle == 'Wrapper' && matrix.java == 17
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*') }}
-          restore-keys: |
-            ${{ runner.os }}-gradle-
-      - name: Check
+          name: unit-results
+          path: build
+
+      - name: Combine unit and functional test coverage
+        if: matrix.gradle == 'Wrapper' && matrix.java == 17
+        run: |
+          test -s build/jacoco/test.exec
+          test -s build/jacoco/functionalTest.exec
+          ./gradlew jacocoTestReport -x test -x functionalTest
+
+      - name: Analyze with SonarQube
+        if: matrix.gradle == 'Wrapper' && matrix.java == 17
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}  # Needed to get PR information, if any
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: |
-          cd example
-          ./gradlew --build-cache --configuration-cache generateGitProperties
+          if [[ -n "$SONAR_TOKEN" ]]; then
+            ./gradlew sonar
+          else
+            echo "Skipping SonarQube because SONAR_TOKEN is unavailable."
+          fi

@@ -2,6 +2,7 @@
 plugin-publish = "2.2.1"
 sonarqube = "7.6.0.18749"
 jacoco = "0.8.16"
+testkit-jacoco = "1.1.2"
 mockk = "1.14.13"
 junit = "5.13.4"
 kotest = "6.3.0"
@@ -15,5 +16,6 @@ kotest-assertions-core = { module = "io.kotest:kotest-assertions-core", version.
 kotest-runner-junit5 = { module = "io.kotest:kotest-runner-junit5", version.ref = "kotest" }
 
 [plugins]
+testkit-jacoco = { id = "io.github.gmazzo.gradle.testkit.jacoco", version.ref = "testkit-jacoco" }
 plugin-publish = { id = "com.gradle.plugin-publish", version.ref = "plugin-publish" }
 sonarqube = { id = "org.sonarqube", version.ref = "sonarqube" }

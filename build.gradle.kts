@@ -1,7 +1,10 @@
+import io.github.gmazzo.gradle.testkit.jacoco.JacocoAgentPropertiesTask
+
 plugins {
     `kotlin-dsl`
     signing
     jacoco
+    alias(libs.plugins.testkit.jacoco)
     alias(libs.plugins.plugin.publish)
     alias(libs.plugins.sonarqube)
 }
@@ -42,8 +45,9 @@ gradlePlugin {
 
 val signingKey = providers.gradleProperty("signingKey")
 val signingPassword = providers.gradleProperty("signingPassword")
-if (signingKey.isPresent && signingPassword.isPresent) {
-    signing {
+signing {
+    isRequired = gradle.startParameter.taskNames.any { it.substringAfterLast(':') == "publishPlugins" }
+    if (signingKey.isPresent && signingPassword.isPresent) {
         useInMemoryPgpKeys(signingKey.get().replace("\\n", "\n"), signingPassword.get())
     }
 }
@@ -51,21 +55,84 @@ if (signingKey.isPresent && signingPassword.isPresent) {
 dependencies {
     implementation(libs.jgit)
     testImplementation(libs.junit.jupiter)
-    testImplementation(libs.kotest.assertions.core)
-    testImplementation(libs.kotest.runner.junit5)
     testImplementation(libs.mockk)
 }
 
-tasks.test {
+val functionalTest = sourceSets.create("functionalTest")
+val consumerTest = sourceSets.create("consumerTest")
+gradlePlugin.testSourceSets(functionalTest)
+
+listOf(sourceSets.test.get(), functionalTest, consumerTest).forEach { suite ->
+    dependencies {
+        add(suite.implementationConfigurationName, libs.kotest.assertions.core)
+        add(suite.implementationConfigurationName, libs.kotest.runner.junit5)
+    }
+}
+dependencies {
+    add(consumerTest.implementationConfigurationName, gradleTestKit())
+    add(consumerTest.implementationConfigurationName, libs.jgit)
+    add(functionalTest.implementationConfigurationName, libs.jgit)
+}
+
+tasks.withType<Test>().configureEach {
     useJUnitPlatform()
+    failOnNoDiscoveredTests.set(true)
+}
+
+fun Test.configureTestKit(suite: SourceSet) {
+    group = "verification"
+    testClassesDirs = suite.output.classesDirs
+    classpath = suite.runtimeClasspath
+    // Run TestKit on the build JVM while compiling the plugin for Java 17.
+    javaLauncher.set(javaToolchains.launcherFor {
+        languageVersion.set(JavaLanguageVersion.of(JavaVersion.current().majorVersion))
+    })
+    providers.gradleProperty("testGradleVersion").orNull?.let {
+        systemProperty("testGradleVersion", it)
+    }
+}
+
+val functionalTestTask = tasks.register<Test>("functionalTest") {
+    description = "Run TestKit with the wrapper or -PtestGradleVersion."
+    configureTestKit(functionalTest)
+}
+
+tasks.check { dependsOn(functionalTestTask) }
+
+val pluginRepository = layout.buildDirectory.dir("test-plugin-repository")
+publishing.repositories.maven {
+    name = "testPlugin"
+    url = pluginRepository.get().asFile.toURI()
+}
+
+val cleanPluginRepository = tasks.register<Delete>("cleanPluginRepository") {
+    delete(pluginRepository)
+}
+tasks.withType<PublishToMavenRepository>().configureEach {
+    if (name.endsWith("ToTestPluginRepository")) dependsOn(cleanPluginRepository)
+}
+
+tasks.register<Test>("consumerTest") {
+    configureTestKit(consumerTest)
+    description = "Resolve the locally published plugin from standalone Kotlin and Groovy builds."
+    dependsOn("publishAllPublicationsToTestPluginRepository")
+    inputs.dir(pluginRepository)
+    systemProperty("pluginRepository", pluginRepository.get().asFile.absolutePath)
+    systemProperty("pluginVersion", project.version.toString())
 }
 
 jacoco {
     toolVersion = libs.versions.jacoco.get()
 }
 
+// TestKit records coverage in the functional suite's execution data.
+tasks.withType<JacocoAgentPropertiesTask>().configureEach {
+    jacocoExecFile.set(layout.buildDirectory.file("jacoco/functionalTest.exec"))
+}
+
 tasks.jacocoTestReport {
-    dependsOn(tasks.test)
+    dependsOn(tasks.test, functionalTestTask)
+    executionData(functionalTestTask.get())
     reports {
         xml.required.set(true)
     }
