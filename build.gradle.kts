@@ -1,4 +1,5 @@
 import io.github.gmazzo.gradle.testkit.jacoco.JacocoAgentPropertiesTask
+import org.gradle.api.attributes.plugin.GradlePluginApiVersion
 
 plugins {
     `kotlin-dsl`
@@ -20,11 +21,6 @@ kotlin {
     }
 }
 
-// Gradle 8.1.1 compiles Kotlin build scripts with Kotlin 1.8.
-tasks.compileKotlin {
-    compilerOptions.freeCompilerArgs.add("-Xmetadata-version=1.8.0")
-}
-
 repositories {
     mavenCentral()
 }
@@ -32,6 +28,12 @@ repositories {
 java {
     withSourcesJar()
     withJavadocJar()
+}
+
+listOf(configurations.apiElements, configurations.runtimeElements).forEach { variant ->
+    variant.configure {
+        attributes.attribute(GradlePluginApiVersion.GRADLE_PLUGIN_API_VERSION_ATTRIBUTE, objects.named("8.14.9"))
+    }
 }
 
 tasks.withType<Jar>().configureEach {
