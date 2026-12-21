@@ -22,6 +22,7 @@ class GitLogPropertiesProviderTest : StringSpec({
                                 """.trimIndent()
 
     val git = mockk<Git>() {
+        every { repository.refDatabase.getRefsByPrefix("refs/tags/") } returns emptyList()
         every { log().setMaxCount(1).call() } returns listOf(
             mockk<RevCommit> {
                 every { name } returns testSHA
@@ -44,9 +45,10 @@ class GitLogPropertiesProviderTest : StringSpec({
         GitLogPropertiesProvider(repository, setOf("git.commit.id")).get() shouldBe mapOf("git.commit.id" to testSHA)
     }
 
-    "resolves git branch via git" {
+    "resolves commit properties without walking history when there are no tags" {
         underTest.get() shouldBe mapOf(
             "git.commit.id" to testSHA,
+            "git.commit.id.describe" to null,
             "git.commit.id.abbrev" to testSHA.substring(0, 7),
             "git.commit.message.full" to testFullMessage,
             "git.commit.message.short" to testFullMessage.lines().first(),

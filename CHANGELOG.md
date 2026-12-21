@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Generate `git.commit.id.describe` when an annotated tag is reachable from HEAD.
 - Select which properties to write to `git.properties` with `includeKeys` and `excludeKeys`.
 
 ### Changed

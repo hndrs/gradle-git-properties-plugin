@@ -77,9 +77,20 @@ gitProperties {
 Use exact property names. An empty `includeKeys` selects all properties. Exclusions take
 precedence, and excluding every selected key produces an empty file. Unknown keys fail the build.
 
-Changes to excluded values leave the task's cache key unchanged. For consistent output across checkouts
-of the same commit, select commit properties such as `git.commit.id`. The branch and remote URL
-can vary between checkouts.
+Changes to excluded values leave the task's cache key unchanged. For consistent output across
+checkouts of the same commit, select stable values such as `git.commit.id`. The branch, remote
+URL and available tags can vary between checkouts.
+
+### Describe the current commit
+
+`git.commit.id.describe` uses annotated tags, like `git describe HEAD`. A commit tagged
+`v1.0.0` produces `v1.0.0`. Three commits later the value might be `v1.0.0-3-ge2f8a7b`.
+Lightweight tags and uncommitted changes are ignored.
+
+If no annotated tag is reachable in the local history, the plugin omits this property.
+This can happen in shallow CI checkouts. Adding or removing a tag can change the description
+even when the commit stays the same. To skip the lookup, add
+`excludeKeys.add("git.commit.id.describe")` to the `gitProperties` block.
 
 ### Include Git metadata only in a Spring Boot JAR
 
@@ -148,6 +159,7 @@ git.build.user.email=john.smith@gradlemail.com
 git.build.user.name=John Smith
 git.commit.id=e2f8a7bb72036e7a7a03ba243ca0414914cdfa82
 git.commit.id.abbrev=e2f8a7b
+git.commit.id.describe=v1.0.0-3-ge2f8a7b
 git.commit.message.full=Merge pull request #1 from hndrs/prepare-initial-release\n\nPreparation of first release. Covers important cache test cases and cleans up code
 git.commit.message.short=Merge pull request #1 from hndrs/prepare-initial-release
 git.commit.signed=true

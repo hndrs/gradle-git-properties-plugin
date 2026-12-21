@@ -63,3 +63,14 @@ internal val author = PersonIdent("Developer", "dev@example.org")
 
 internal fun Git.commitChange() = commit().setAllowEmpty(true).setSign(false)
     .setAuthor(author).setCommitter(author).setMessage("Subject").call()
+
+internal fun File.git(vararg args: String) = command(
+    "git", "-c", "user.name=Tester", "-c", "user.email=test@example.org", "-c", "commit.gpgSign=false", *args
+)
+
+internal fun File.command(vararg args: String): String {
+    val process = ProcessBuilder(*args).directory(this).redirectErrorStream(true).start()
+    val output = process.inputStream.bufferedReader().use { it.readText() }
+    check(process.waitFor() == 0) { output }
+    return output.trim()
+}
