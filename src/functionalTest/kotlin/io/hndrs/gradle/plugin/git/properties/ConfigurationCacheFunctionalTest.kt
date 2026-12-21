@@ -81,7 +81,7 @@ class ConfigurationCacheFunctionalTest : StringSpec({
             repository().use { git ->
                 val first = git.commitChange()
                 runner(":app:$TASK", buildCache = false).build()
-                val output = "out/resources/main/git.properties"
+                val output = "out/generated/gitProperties/git.properties"
                 app.properties(output)["git.commit.id"] shouldBe first.name
 
                 val next = git.commitChange()

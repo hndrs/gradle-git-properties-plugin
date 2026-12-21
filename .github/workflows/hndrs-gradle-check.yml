@@ -35,7 +35,7 @@ jobs:
       - name: Check the included build
         working-directory: example
         run: |
-          ./gradlew generateGitProperties --build-cache --configuration-cache
+          ./gradlew processResources --build-cache --configuration-cache
           grep -Fx "git.commit.id=$(git rev-parse HEAD)" build/resources/main/git.properties
 
       - name: Analyze with SonarQube

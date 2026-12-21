@@ -22,20 +22,21 @@ plugins {
 }
 ```
 
-### GenerateProperties Task
+### Generating Git properties
 
-The Plugin registers a ```generateGitProperties``` task to the project.
-If the project includes the Gradle-Java-Plugin the `generateGitProperties` task will be attached to the
-`classes` lifecycle task if the java plugin is present
+Run `./gradlew generateGitProperties` to write `build/generated/gitProperties/git.properties`.
+With the Java plugin, `processResources` copies the file to `build/resources/main/git.properties`
+and includes it in the application JAR. Keep the generated output outside the `processResources`
+destination. A second `git.properties` in `src/main/resources` causes a duplicate resource error
+under Gradle's default configuration.
 
-### Default Configuration
+If you previously ran `generateGitProperties` alone and read `build/resources/main/git.properties`,
+run `processResources` instead or read the task's `output` property.
 
-When the task is not configured
+### Default configuration
 
-- all projects use the `.git` directory in the Gradle root project.
-- the build will fail when an error occurs during the properties generation unless the `--continue-on-error` option is
-  provided
-- the output file is `build/resources/main/git.properties` by default
+All projects use the Gradle root project's `.git` by default. A Git read failure fails the build.
+With `--continue-on-error`, the task removes any previous output and the build continues without it.
 
 The plugin does not automatically detect nested Git repositories. If a subproject has its own
 `.git` directory, set `dotGitDirectory` explicitly in that subproject's build script to use its commit
@@ -53,7 +54,23 @@ tasks.named<GenerateGitPropertiesTask>("generateGitProperties") {
 }
 ```
 
-> File (build.gradle.kts)
+### Build cache and runtime classpaths
+
+Gradle tracks the generated content, including the build host and Git configuration. A change to
+`git.properties` can also cause tasks such as `test` to run again. If those tasks never rely on
+Git metadata, add [runtime classpath normalization](https://docs.gradle.org/current/userguide/build_cache_concepts.html#normalization)
+to the consuming project's `build.gradle.kts`:
+
+```kotlin
+normalization {
+    runtimeClasspath {
+        ignore("git.properties")
+    }
+}
+```
+
+This applies to all runtime classpath inputs in that project. The JAR still contains the current
+metadata. Leave normalization disabled if a task uses these properties to determine its result.
 
 ### Behaviour on CI environments
 
