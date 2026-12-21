@@ -29,6 +29,12 @@ java {
     withJavadocJar()
 }
 
+tasks.withType<Jar>().configureEach {
+    from(layout.projectDirectory.file("LICENSE")) {
+        into("META-INF")
+    }
+}
+
 gradlePlugin {
     website.set("https://github.com/hndrs/gradle-git-properties-plugin")
     vcsUrl.set("https://github.com/hndrs/gradle-git-properties-plugin.git")
