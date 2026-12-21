@@ -83,11 +83,11 @@ URL and available tags can vary between checkouts.
 
 ### Describe the current commit
 
-`git.commit.id.describe` uses annotated tags, like `git describe HEAD`. A commit tagged
-`v1.0.0` produces `v1.0.0`. Three commits later the value might be `v1.0.0-3-ge2f8a7b`.
-Lightweight tags and uncommitted changes are ignored.
+`git.commit.id.describe` considers both annotated and lightweight tags, like
+`git describe --tags HEAD`. A commit tagged `v1.0.0` produces `v1.0.0`. Three commits later
+the value might be `v1.0.0-3-ge2f8a7b`. Uncommitted changes do not affect the description.
 
-If no annotated tag is reachable in the local history, the plugin omits this property.
+If no tag is reachable in the local history, the plugin omits this property.
 This can happen in shallow CI checkouts. Adding or removing a tag can change the description
 even when the commit stays the same. To skip the lookup, add
 `excludeKeys.add("git.commit.id.describe")` to the `gitProperties` block.

@@ -94,7 +94,7 @@ class RepositoryFunctionalTest : StringSpec({
         }
     }
 
-    "a detached tag in a shallow clone is read without history" {
+    "a detached lightweight tag in a shallow clone is read without history" {
         withProject {
             val source = resolve("source")
             val commit = source.repository().use {
@@ -108,7 +108,7 @@ class RepositoryFunctionalTest : StringSpec({
             properties()["git.commit.id"] shouldBe commit.name
             properties()["git.branch"] shouldBe commit.name
             properties()["git.commit.signed"] shouldBe "false"
-            properties()["git.commit.id.describe"] shouldBe null
+            properties()["git.commit.id.describe"] shouldBe "v1"
         }
     }
 

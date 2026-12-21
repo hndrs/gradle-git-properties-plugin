@@ -36,8 +36,7 @@ class GitLogPropertiesProvider internal constructor(
 }
 
 private fun Git.describeCommit(commit: RevCommit): String? {
-    // JGit walks the entire history even when there are no annotated tags.
-    val refs = repository.refDatabase
-    if (refs.getRefsByPrefix(Constants.R_TAGS).none { refs.peel(it).peeledObjectId != null }) return null
-    return describe().setTarget(commit).call()
+    // Avoid walking the entire history when the checkout has no tags.
+    if (repository.refDatabase.getRefsByPrefix(Constants.R_TAGS).isEmpty()) return null
+    return describe().setTarget(commit).setTags(true).call()
 }

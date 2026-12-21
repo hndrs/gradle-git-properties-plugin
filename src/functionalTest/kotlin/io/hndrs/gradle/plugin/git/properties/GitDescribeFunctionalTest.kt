@@ -31,7 +31,7 @@ class GitDescribeFunctionalTest : StringSpec({
         }
     }
 
-    "describing a later commit matches git describe HEAD despite local edits and lightweight tags" {
+    "git describe --tags uses a closer lightweight tag and ignores local edits" {
         withProject {
             configure("gitProperties { includeKeys.add('$DESCRIBE') }")
             repository().close()
@@ -40,10 +40,14 @@ class GitDescribeFunctionalTest : StringSpec({
             git("commit", "-m", "First")
             git("tag", "--no-sign", "-a", "v1.0", "-m", "Release")
             git("commit", "--allow-empty", "-m", "Second")
-            git("tag", "--no-sign", "lightweight")
             resolve("tracked").writeText("modified")
             runner(TASK).build()
-            properties().toMap() shouldBe mapOf(DESCRIBE to git("describe", "HEAD"))
+            properties().toMap() shouldBe mapOf(DESCRIBE to git("describe", "--tags", "HEAD"))
+
+            git("tag", "--no-sign", "v1.1")
+            git("commit", "--allow-empty", "-m", "Third")
+            runner(TASK).build()
+            properties().toMap() shouldBe mapOf(DESCRIBE to git("describe", "--tags", "HEAD"))
         }
     }
 
