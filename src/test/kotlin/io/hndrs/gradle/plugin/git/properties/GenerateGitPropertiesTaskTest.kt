@@ -3,6 +3,7 @@ package io.hndrs.gradle.plugin.git.properties
 import io.hndrs.gradle.plugin.git.properties.data.BuildHostPropertiesProvider
 import io.kotest.assertions.assertSoftly
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
 import io.mockk.every
@@ -10,6 +11,7 @@ import io.mockk.mockk
 import io.mockk.mockkConstructor
 import io.mockk.mockkStatic
 import io.mockk.verify
+import org.eclipse.jgit.api.DescribeCommand
 import org.eclipse.jgit.api.Git
 import org.eclipse.jgit.lib.PersonIdent
 import org.gradle.api.GradleException
@@ -36,6 +38,46 @@ class GenerateGitPropertiesPluginTest {
         Git.init().setDirectory(project.projectDir).call().use { git ->
             git.commit().setAllowEmpty(true).setSign(false).setMessage("First")
                 .setAuthor(author).setCommitter(author).call()
+        }
+    }
+
+    @Test
+    fun `a tag added during describe is included in the same task input`() {
+        withTagsAddedDuringDescribe("v2") { task ->
+            task.contents.get() shouldBe "git.commit.id.describe=v2\ngit.tags=v2\n"
+        }
+    }
+
+    @Test
+    fun `a second tag change during the retry prevents writing inconsistent properties`() {
+        withTagsAddedDuringDescribe("v2", "v3") { task ->
+            val failure = shouldThrow<GradleException> { task.generateGitProperties() }
+            failure.cause?.message.orEmpty() shouldContain "Git tags kept changing"
+            task.output.get().asFile.exists() shouldBe false
+        }
+    }
+
+    private fun withTagsAddedDuringDescribe(vararg names: String, test: (GenerateGitPropertiesTask) -> Unit) {
+        createRepository()
+        val task = project.tasks.withType<GenerateGitPropertiesTask>().first()
+        task.includeKeys.addAll("git.tags", "git.commit.id.describe")
+        val directory = task.dotGitDirectory.get().asFile
+        Git.open(directory).use { repo ->
+            repo.tag().setName("v1").setAnnotated(false).call()
+            val author = PersonIdent("Tester", "test@example.org")
+            repo.commit().setAllowEmpty(true).setSign(false).setMessage("Second")
+                .setAuthor(author).setCommitter(author).call()
+            val changes = names.iterator()
+            val git = object : Git(repo.repository) {
+                override fun describe(): DescribeCommand {
+                    if (changes.hasNext()) tag().setName(changes.next()).setAnnotated(false).call()
+                    return super.describe()
+                }
+            }
+            mockkStatic(Git::class) {
+                every { Git.open(directory) } returns git
+                test(task)
+            }
         }
     }
 

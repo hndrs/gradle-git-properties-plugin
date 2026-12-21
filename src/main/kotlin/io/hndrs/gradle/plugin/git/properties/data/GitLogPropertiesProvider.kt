@@ -16,16 +16,23 @@ class GitLogPropertiesProvider internal constructor(
         val selected = fields.filterKeys { it in keys }
         if (selected.isEmpty()) return emptyMap()
         val commit = git.log().setMaxCount(1).call().firstOrNull() ?: return emptyMap()
-        val metadata = CommitMetadata(git, commit)
-        return selected.mapValues { (_, read) -> metadata.read() }
+        val checkTags = TAGS in selected && DESCRIBE in selected
+        repeat(2) {
+            val metadata = CommitMetadata(git, commit)
+            val properties = selected.mapValues { (_, read) -> metadata.read() }
+            if (!checkTags || metadata.tagsUnchanged()) return properties
+        }
+        error("Git tags kept changing while reading commit metadata. Retry the build.")
     }
 
     companion object {
+        private const val DESCRIBE = "git.commit.id.describe"
+        private const val TAGS = "git.tags"
         private val fields = mapOf<String, CommitMetadata.() -> Any?>(
             "git.commit.id" to { commit.name },
             "git.commit.id.abbrev" to { commit.name.substring(0, 7) },
-            "git.commit.id.describe" to { describe() },
-            "git.tags" to { tagNames() },
+            DESCRIBE to { describe() },
+            TAGS to { tagNames() },
             "git.commit.signed" to { commit.rawGpgSignature != null },
             "git.commit.message.full" to { commit.fullMessage.removeSuffix("\n").removeSuffix("\r") },
             "git.commit.message.short" to { commit.shortMessage },
@@ -38,9 +45,13 @@ class GitLogPropertiesProvider internal constructor(
 }
 
 private class CommitMetadata(private val git: Git, val commit: RevCommit) {
-    private val tags by lazy(LazyThreadSafetyMode.NONE) {
-        git.repository.refDatabase.getRefsByPrefix(Constants.R_TAGS)
-    }
+    private fun readTags() = git.repository.refDatabase.getRefsByPrefix(Constants.R_TAGS)
+    private val tags by lazy(LazyThreadSafetyMode.NONE) { readTags() }
+
+    // JGit's describe command reads refs independently. Check names and targets
+    // before accepting both properties as a single task input.
+    fun tagsUnchanged(): Boolean = tags.isEmpty() ||
+        tags.associate { it.name to it.objectId } == readTags().associate { it.name to it.objectId }
 
     fun describe(): String? {
         // Avoid walking the entire history when the checkout has no tags.

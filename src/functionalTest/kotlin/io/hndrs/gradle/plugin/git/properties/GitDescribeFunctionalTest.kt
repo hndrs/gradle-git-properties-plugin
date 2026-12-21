@@ -78,6 +78,30 @@ class GitDescribeFunctionalTest : StringSpec({
         }
     }
 
+    "moving a tag off HEAD and back updates both properties with both caches enabled" {
+        withProject {
+            repository().use { it.commitChange() }
+            git("commit", "--allow-empty", "-m", "Second")
+            git("tag", "--no-sign", "stable")
+            runner(TASK).build()
+            properties()[TAGS] shouldBe "stable"
+
+            git("tag", "--no-sign", "--force", "stable", "HEAD~1")
+            val moved = runner(TASK).build()
+            moved.output shouldContain "Configuration cache entry reused"
+            moved.task(":$TASK")?.outcome shouldBe SUCCESS
+            properties()[TAGS] shouldBe null
+            properties()[DESCRIBE] shouldBe git("describe", "--tags", "HEAD")
+
+            git("tag", "--no-sign", "--force", "stable", "HEAD")
+            val restored = runner(TASK).build()
+            restored.output shouldContain "Configuration cache entry reused"
+            restored.task(":$TASK")?.outcome shouldBe FROM_CACHE
+            properties()[TAGS] shouldBe "stable"
+            properties()[DESCRIBE] shouldBe "stable"
+        }
+    }
+
     "git.tags alone lists sorted tags on HEAD and ignores tags on older commits" {
         withProject {
             configure("gitProperties { includeKeys.add('$TAGS') }")
