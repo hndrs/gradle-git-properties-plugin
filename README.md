@@ -77,9 +77,25 @@ gitProperties {
 Use exact property names. An empty `includeKeys` selects all properties. Exclusions take
 precedence, and excluding every selected key produces an empty file. Unknown keys fail the build.
 
-Changes to excluded values leave the task's cache key unchanged. For consistent output across checkouts
-of the same commit, select commit properties such as `git.commit.id`. The branch and remote URL
-can vary between checkouts.
+Changes to excluded values leave the task's cache key unchanged. For consistent output across
+checkouts of the same commit, select stable values such as `git.commit.id`. The branch, remote
+URL and available tags can vary between checkouts.
+
+### Tags and commit descriptions
+
+Both properties use annotated and lightweight tags available in the local checkout.
+
+- `git.tags` lists all tags pointing to HEAD in alphabetical order, separated by commas.
+  The plugin omits it when HEAD has no tags.
+- `git.commit.id.describe` uses one reachable tag, like `git describe --tags HEAD`.
+  A commit tagged `v1.0.0` produces `v1.0.0`. Three commits later the value might be
+  `v1.0.0-3-ge2f8a7b`. The plugin omits it when no tag is reachable, which can happen
+  in shallow CI checkouts. Uncommitted changes do not affect the description.
+
+Adding, moving or removing a tag can change the output even when the commit stays the same.
+For consistent results, finish fetching or updating tags before running the build.
+To skip tag lookups, add `excludeKeys.addAll("git.tags", "git.commit.id.describe")`
+to the `gitProperties` block.
 
 ### Include Git metadata only in a Spring Boot JAR
 
@@ -148,6 +164,7 @@ git.build.user.email=john.smith@gradlemail.com
 git.build.user.name=John Smith
 git.commit.id=e2f8a7bb72036e7a7a03ba243ca0414914cdfa82
 git.commit.id.abbrev=e2f8a7b
+git.commit.id.describe=release/v1
 git.commit.message.full=Merge pull request #1 from hndrs/prepare-initial-release\n\nPreparation of first release. Covers important cache test cases and cleans up code
 git.commit.message.short=Merge pull request #1 from hndrs/prepare-initial-release
 git.commit.signed=true
@@ -155,4 +172,5 @@ git.commit.time=2023-05-24T21:42:38Z
 git.commit.user.email=john.smith@gradlemail.com
 git.commit.user.name=John Smith
 git.remote.origin.url=git@github.com:hndrs/gradle-git-properties-plugin.git
+git.tags=release/v1,stable
 ```

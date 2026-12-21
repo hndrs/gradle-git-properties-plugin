@@ -1,6 +1,7 @@
 package io.hndrs.gradle.plugin.git.properties.data
 
 import org.eclipse.jgit.api.Git
+import org.eclipse.jgit.lib.Constants
 import org.eclipse.jgit.revwalk.RevCommit
 import java.time.Instant
 
@@ -15,20 +16,43 @@ class GitLogPropertiesProvider internal constructor(
         val selected = fields.filterKeys { it in keys }
         if (selected.isEmpty()) return emptyMap()
         val commit = git.log().setMaxCount(1).call().firstOrNull() ?: return emptyMap()
-        return selected.mapValues { (_, read) -> read(commit) }
+        val metadata = CommitMetadata(git, commit)
+        return selected.mapValues { (_, read) -> metadata.read() }
     }
 
     companion object {
-        private val fields = mapOf<String, (RevCommit) -> Any>(
-            "git.commit.id" to { it.name },
-            "git.commit.id.abbrev" to { it.name.substring(0, 7) },
-            "git.commit.signed" to { it.rawGpgSignature != null },
-            "git.commit.message.full" to { it.fullMessage.removeSuffix("\n").removeSuffix("\r") },
-            "git.commit.message.short" to { it.shortMessage },
-            "git.commit.time" to { Instant.ofEpochSecond(it.commitTime.toLong()) },
-            "git.commit.user.email" to { it.authorIdent.emailAddress },
-            "git.commit.user.name" to { it.authorIdent.name },
+        private val fields = mapOf<String, CommitMetadata.() -> Any?>(
+            "git.commit.id" to { commit.name },
+            "git.commit.id.abbrev" to { commit.name.substring(0, 7) },
+            "git.commit.id.describe" to { describe() },
+            "git.tags" to { tagNames() },
+            "git.commit.signed" to { commit.rawGpgSignature != null },
+            "git.commit.message.full" to { commit.fullMessage.removeSuffix("\n").removeSuffix("\r") },
+            "git.commit.message.short" to { commit.shortMessage },
+            "git.commit.time" to { Instant.ofEpochSecond(commit.commitTime.toLong()) },
+            "git.commit.user.email" to { commit.authorIdent.emailAddress },
+            "git.commit.user.name" to { commit.authorIdent.name },
         )
         internal val supportedKeys = fields.keys
     }
+}
+
+private class CommitMetadata(private val git: Git, val commit: RevCommit) {
+    private val tags by lazy(LazyThreadSafetyMode.NONE) {
+        git.repository.refDatabase.getRefsByPrefix(Constants.R_TAGS)
+    }
+
+    fun describe(): String? {
+        // Avoid walking the entire history when the checkout has no tags.
+        if (tags.isEmpty()) return null
+        return git.describe().setTarget(commit).setTags(true).call()
+    }
+
+    fun tagNames(): String? = tags.asSequence()
+        .map { git.repository.refDatabase.peel(it) }
+        .filter { (it.peeledObjectId ?: it.objectId) == commit.id }
+        .map { it.name.removePrefix(Constants.R_TAGS) }
+        .sorted()
+        .joinToString(",")
+        .ifEmpty { null }
 }

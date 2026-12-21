@@ -4,6 +4,7 @@ import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import org.eclipse.jgit.api.Git
 import org.eclipse.jgit.lib.PersonIdent
 import org.eclipse.jgit.revwalk.RevCommit
@@ -22,6 +23,7 @@ class GitLogPropertiesProviderTest : StringSpec({
                                 """.trimIndent()
 
     val git = mockk<Git>() {
+        every { repository.refDatabase.getRefsByPrefix("refs/tags/") } returns emptyList()
         every { log().setMaxCount(1).call() } returns listOf(
             mockk<RevCommit> {
                 every { name } returns testSHA
@@ -44,9 +46,11 @@ class GitLogPropertiesProviderTest : StringSpec({
         GitLogPropertiesProvider(repository, setOf("git.commit.id")).get() shouldBe mapOf("git.commit.id" to testSHA)
     }
 
-    "resolves git branch via git" {
+    "resolves commit properties without walking history when there are no tags" {
         underTest.get() shouldBe mapOf(
             "git.commit.id" to testSHA,
+            "git.commit.id.describe" to null,
+            "git.tags" to null,
             "git.commit.id.abbrev" to testSHA.substring(0, 7),
             "git.commit.message.full" to testFullMessage,
             "git.commit.message.short" to testFullMessage.lines().first(),
@@ -55,6 +59,7 @@ class GitLogPropertiesProviderTest : StringSpec({
             "git.commit.user.name" to testAuthor.name,
             "git.commit.signed" to true,
         )
+        verify(exactly = 1) { git.repository.refDatabase.getRefsByPrefix("refs/tags/") }
     }
 
 })

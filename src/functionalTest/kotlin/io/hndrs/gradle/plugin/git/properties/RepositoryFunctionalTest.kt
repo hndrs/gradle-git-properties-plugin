@@ -94,20 +94,22 @@ class RepositoryFunctionalTest : StringSpec({
         }
     }
 
-    "a detached tag in a shallow clone is read without history" {
+    "a detached lightweight tag in a shallow clone is read without history" {
         withProject {
             val source = resolve("source")
             val commit = source.repository().use {
                 it.commitChange()
                 it.commitChange()
             }
-            source.git("tag", "v1")
+            source.git("tag", "--no-sign", "v1")
             git("clone", "--depth=1", "--branch=v1", source.toPath().toUri().toString(), "shallow")
             configure("generateGitProperties.dotGitDirectory.set(layout.projectDirectory.dir('shallow/.git'))")
             runner(TASK).build()
             properties()["git.commit.id"] shouldBe commit.name
             properties()["git.branch"] shouldBe commit.name
             properties()["git.commit.signed"] shouldBe "false"
+            properties()["git.commit.id.describe"] shouldBe "v1"
+            properties()["git.tags"] shouldBe "v1"
         }
     }
 
@@ -124,14 +126,3 @@ class RepositoryFunctionalTest : StringSpec({
         }
     }
 })
-
-private fun File.git(vararg args: String) = command(
-    "git", "-c", "user.name=Tester", "-c", "user.email=test@example.org", "-c", "commit.gpgSign=false", *args
-)
-
-private fun File.command(vararg args: String): String {
-    val process = ProcessBuilder(*args).directory(this).redirectErrorStream(true).start()
-    val output = process.inputStream.bufferedReader().use { it.readText() }
-    check(process.waitFor() == 0) { output }
-    return output.trim()
-}
