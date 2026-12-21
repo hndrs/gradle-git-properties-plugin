@@ -8,11 +8,12 @@
 This is a simple gradle plugin that can generate git properties via a `generateGitProperties` task.
 If you ask yourself "Why? there is already plugins out there that do this.". You are right!
 
-This plugin was build specifically with the purpose of supporting
-gradles [configuration-cache](https://docs.gradle.org/8.1.1/userguide/configuration_cache.html) feature.
+I built this plugin to support Gradle's [configuration cache](https://docs.gradle.org/current/userguide/configuration_cache.html).
 If you don`t need this functionality, you might choose a more mature plugin.
 
 ### Using the Plugin
+
+The next release requires **Gradle 8.14.9 or later** and **Java 17 or later**.
 
 Add the following dependency to your plugin block
 
@@ -53,6 +54,31 @@ tasks.named<GenerateGitPropertiesTask>("generateGitProperties") {
     output.set(layout.buildDirectory.file("custom/git.properties"))
 }
 ```
+
+### Include Git metadata only in a Spring Boot JAR
+
+`gitProperties.includeInResources` defaults to `true`. Set it to `false` to keep Git metadata
+off the main runtime and test classpaths. The `generateGitProperties` task stays available
+for direct use or as an input to a packaging task.
+
+In a Spring Boot project, configure `bootJar` directly in `build.gradle.kts`.
+
+```kotlin
+import org.springframework.boot.gradle.tasks.bundling.BootJar
+
+gitProperties {
+    includeInResources.set(false)
+}
+
+tasks.named<BootJar>("bootJar") {
+    from(tasks.named("generateGitProperties")) {
+        into("BOOT-INF/classes")
+    }
+}
+```
+
+With this configuration, `test` skips Git generation. Running `bootJar` packages the current
+metadata at `BOOT-INF/classes/git.properties`. The plain JAR and `bootRun` omit it.
 
 ### Build cache and runtime classpaths
 
