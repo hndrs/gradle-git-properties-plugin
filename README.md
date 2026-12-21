@@ -24,7 +24,7 @@ plugins {
 
 ### Generating Git properties
 
-Run `./gradlew generateGitProperties` to write `build/generated/gitProperties/git.properties`.
+Run `./gradlew generateGitProperties` to write `build/generated/resources/git/git.properties`.
 With the Java plugin, `processResources` copies the file to `build/resources/main/git.properties`
 and includes it in the application JAR. Keep the generated output outside the `processResources`
 destination. A second `git.properties` in `src/main/resources` causes a duplicate resource error

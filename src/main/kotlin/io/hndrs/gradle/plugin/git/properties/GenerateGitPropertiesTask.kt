@@ -37,7 +37,7 @@ abstract class GenerateGitPropertiesTask @Inject constructor(
 
     init {
         dotGitDirectory.fileValue(project.rootDir.resolve(".git"))
-        output.convention(project.layout.buildDirectory.file("generated/gitProperties/git.properties"))
+        output.convention(project.layout.buildDirectory.file("generated/resources/git/git.properties"))
         continueOnError.convention(false)
     }
 
