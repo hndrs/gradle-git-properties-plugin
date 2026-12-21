@@ -4,6 +4,7 @@ import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import org.eclipse.jgit.api.Git
 import org.eclipse.jgit.lib.PersonIdent
 import org.eclipse.jgit.revwalk.RevCommit
@@ -49,6 +50,7 @@ class GitLogPropertiesProviderTest : StringSpec({
         underTest.get() shouldBe mapOf(
             "git.commit.id" to testSHA,
             "git.commit.id.describe" to null,
+            "git.tags" to null,
             "git.commit.id.abbrev" to testSHA.substring(0, 7),
             "git.commit.message.full" to testFullMessage,
             "git.commit.message.short" to testFullMessage.lines().first(),
@@ -57,6 +59,7 @@ class GitLogPropertiesProviderTest : StringSpec({
             "git.commit.user.name" to testAuthor.name,
             "git.commit.signed" to true,
         )
+        verify(exactly = 1) { git.repository.refDatabase.getRefsByPrefix("refs/tags/") }
     }
 
 })

@@ -8,6 +8,7 @@ import org.gradle.testkit.runner.TaskOutcome.SUCCESS
 import org.gradle.testkit.runner.TaskOutcome.UP_TO_DATE
 
 private const val DESCRIBE = "git.commit.id.describe"
+private const val TAGS = "git.tags"
 
 class GitDescribeFunctionalTest : StringSpec({
     "adding and deleting an annotated tag refreshes cached properties at the same commit" {
@@ -15,18 +16,21 @@ class GitDescribeFunctionalTest : StringSpec({
             val commit = repository().use { it.commitChange() }
             runner(TASK).build()
             properties()[DESCRIBE] shouldBe null
+            properties()[TAGS] shouldBe null
 
             git("tag", "--no-sign", "-a", "v1.0", "-m", "Release")
             val tagged = runner(TASK).build()
             tagged.output shouldContain "Configuration cache entry reused"
             tagged.task(":$TASK")?.outcome shouldBe SUCCESS
             properties()[DESCRIBE] shouldBe "v1.0"
+            properties()[TAGS] shouldBe "v1.0"
 
             git("tag", "-d", "v1.0")
             val removed = runner(TASK).build()
             removed.output shouldContain "Configuration cache entry reused"
             removed.task(":$TASK")?.outcome shouldBe FROM_CACHE
             properties()[DESCRIBE] shouldBe null
+            properties()[TAGS] shouldBe null
             properties()["git.commit.id"] shouldBe commit.name
         }
     }
@@ -51,14 +55,58 @@ class GitDescribeFunctionalTest : StringSpec({
         }
     }
 
-    "excluded descriptions keep the task up to date when tags change" {
+    "adding a second tag invalidates the cached file even when the description stays the same" {
         withProject {
-            configure("gitProperties { excludeKeys.add('$DESCRIBE') }")
+            repository().use { it.commitChange() }
+            git("tag", "--no-sign", "-a", "release/v1", "-m", "Release")
+            runner(TASK).build()
+            properties()[DESCRIBE] shouldBe "release/v1"
+            properties()[TAGS] shouldBe "release/v1"
+
+            git("tag", "--no-sign", "stable")
+            val added = runner(TASK).build()
+            added.output shouldContain "Configuration cache entry reused"
+            added.task(":$TASK")?.outcome shouldBe SUCCESS
+            properties()[DESCRIBE] shouldBe "release/v1"
+            properties()[TAGS] shouldBe "release/v1,stable"
+
+            git("tag", "-d", "stable")
+            val restored = runner(TASK).build()
+            restored.output shouldContain "Configuration cache entry reused"
+            restored.task(":$TASK")?.outcome shouldBe FROM_CACHE
+            properties()[TAGS] shouldBe "release/v1"
+        }
+    }
+
+    "git.tags alone lists sorted tags on HEAD and ignores tags on older commits" {
+        withProject {
+            configure("gitProperties { includeKeys.add('$TAGS') }")
+            repository().use { it.commitChange() }
+            git("tag", "--no-sign", "v1")
+            git("commit", "--allow-empty", "-m", "Second")
+            git("tag", "--no-sign", "-a", "v2", "-m", "Release")
+            git("tag", "--no-sign", "latest")
+            git("pack-refs", "--all")
+            runner(TASK).build()
+            properties().toMap() shouldBe mapOf(TAGS to "latest,v2")
+
+            git("tag", "--no-sign", "another", "HEAD~1")
+            runner(TASK).build().task(":$TASK")?.outcome shouldBe UP_TO_DATE
+            git("commit", "--allow-empty", "-m", "Third")
+            runner(TASK).build()
+            properties().isEmpty() shouldBe true
+        }
+    }
+
+    "excluded tag properties keep the task up to date when tags change" {
+        withProject {
+            configure("gitProperties { excludeKeys.addAll('$DESCRIBE', '$TAGS') }")
             repository().use { it.commitChange() }
             runner(TASK).build()
             git("tag", "--no-sign", "-a", "v1.0", "-m", "Release")
             runner(TASK).build().task(":$TASK")?.outcome shouldBe UP_TO_DATE
             properties()[DESCRIBE] shouldBe null
+            properties()[TAGS] shouldBe null
         }
     }
 
@@ -75,11 +123,13 @@ class GitDescribeFunctionalTest : StringSpec({
             configure("generateGitProperties.dotGitDirectory.set(layout.projectDirectory.dir('shallow/.git'))")
             runner(TASK).build()
             properties()[DESCRIBE] shouldBe null
+            properties()[TAGS] shouldBe null
             properties()["git.commit.id"] shouldBe clone.git("rev-parse", "HEAD")
 
             clone.git("tag", "--no-sign", "-a", "v2.0", "-m", "Release")
             runner(TASK).build()
             properties()[DESCRIBE] shouldBe "v2.0"
+            properties()[TAGS] shouldBe "v2.0"
         }
     }
 })

@@ -109,6 +109,7 @@ class RepositoryFunctionalTest : StringSpec({
             properties()["git.branch"] shouldBe commit.name
             properties()["git.commit.signed"] shouldBe "false"
             properties()["git.commit.id.describe"] shouldBe "v1"
+            properties()["git.tags"] shouldBe "v1"
         }
     }
 
