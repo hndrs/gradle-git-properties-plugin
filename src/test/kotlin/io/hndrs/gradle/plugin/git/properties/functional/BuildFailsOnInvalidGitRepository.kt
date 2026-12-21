@@ -3,8 +3,10 @@ package io.hndrs.gradle.plugin.git.properties.functional
 import io.hndrs.gradle.plugin.git.properties.TestGitRepository
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.engine.spec.tempdir
+import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import org.gradle.testkit.runner.GradleRunner
+import org.gradle.testkit.runner.TaskOutcome
 import java.io.File
 
 
@@ -44,7 +46,7 @@ class BuildFailsOnInvalidGitRepository : StringSpec({
             .withArguments("generateGitProperties")
             .buildAndFail()
 
-        buildResult.output shouldContain "Execution failed for task ':generateGitProperties'."
+        buildResult.task(":generateGitProperties")?.outcome shouldBe TaskOutcome.FAILED
     }
 
     "build does not fail when git repository is not in valid state with --continue-on-failure" {
