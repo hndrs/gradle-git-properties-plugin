@@ -1,5 +1,5 @@
 pluginManagement {
-    includeBuild("../")
+    includeBuild("..")
 }
 
-enableFeaturePreview("STABLE_CONFIGURATION_CACHE")
+rootProject.name = "example"

@@ -1,125 +1,154 @@
-import io.hndrs.gradle.plugin.Developer
-import io.hndrs.gradle.plugin.License
-import io.hndrs.gradle.plugin.Organization
-import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
+import io.github.gmazzo.gradle.testkit.jacoco.JacocoAgentPropertiesTask
 
 plugins {
-    id("org.sonarqube").version("4.0.0.2929")
     `kotlin-dsl`
-    `maven-publish`
-    jacoco
     signing
-    id("java-gradle-plugin")
-    id("com.gradle.plugin-publish").version("1.2.0")
-    kotlin("jvm")
-    idea
-    id("io.hndrs.publishing-info").version("3.1.0")
+    jacoco
+    alias(libs.plugins.testkit.jacoco)
+    alias(libs.plugins.plugin.publish)
+    alias(libs.plugins.sonarqube)
 }
 
 group = "io.hndrs.gradle"
 version = "1.0.0"
+description = "Generate git.properties for JVM applications."
+
+kotlin {
+    jvmToolchain(17)
+    compilerOptions {
+        freeCompilerArgs.add("-Xjsr305=strict")
+    }
+}
 
 repositories {
     mavenCentral()
 }
 
-val tagList = listOf("git", "properties", "spring", "kotlin", "configuration-cache", "spring-boot")
+java {
+    withSourcesJar()
+    withJavadocJar()
+}
+
+tasks.withType<Jar>().configureEach {
+    from(layout.projectDirectory.file("LICENSE")) {
+        into("META-INF")
+    }
+}
 
 gradlePlugin {
     website.set("https://github.com/hndrs/gradle-git-properties-plugin")
     vcsUrl.set("https://github.com/hndrs/gradle-git-properties-plugin.git")
-
     plugins {
         create("gitPropertiesPlugin") {
             id = "io.hndrs.git-properties"
-            displayName = "Gradle git properties plugin"
+            displayName = "Gradle Git Properties"
             implementationClass = "io.hndrs.gradle.plugin.git.properties.GitPropertiesPlugin"
-            description = "Generates Git properties and is compatible with gradles `configuration-cache`"
-            tags.set(tagList)
+            description = project.description
+            tags.set(listOf("git", "properties", "spring", "kotlin", "configuration-cache", "spring-boot"))
         }
     }
 }
 
-java {
-    withJavadocJar()
-    withSourcesJar()
-}
-
-val signingKey: String? by project
-val signingPassword: String? by project
-if (signingKey != null && signingPassword != null) {
-    signing {
-        useInMemoryPgpKeys(groovy.json.StringEscapeUtils.unescapeJava(signingKey), signingPassword)
+val signingKey = providers.gradleProperty("signingKey")
+val signingPassword = providers.gradleProperty("signingPassword")
+signing {
+    isRequired = gradle.startParameter.taskNames.any { it.substringAfterLast(':') == "publishPlugins" }
+    if (signingKey.isPresent && signingPassword.isPresent) {
+        useInMemoryPgpKeys(signingKey.get().replace("\\n", "\n"), signingPassword.get())
     }
 }
-
-java {
-    toolchain {
-        languageVersion.set(JavaLanguageVersion.of(17))
-    }
-}
-
-publishingInfo {
-    name = "Gradle git properties plugin"
-    description = "Simple Gradle Git Properties Plugin with gradle configuration-cache support"
-    inceptionYear = "2023"
-    url = "https://github.com/hndrs/gradle-git-properties-plugin"
-    license = License(
-        "https://github.com/hndrs/gradle-git-properties-plugin/blob/main/LICENSE",
-        "MIT License"
-    )
-    developers = listOf(
-        Developer("marvinschramm", "Marvin Schramm", "marvin.schramm@gmail.com")
-    )
-    organization = Organization("hndrs", "https://oss.hndrs.io")
-    scm = io.hndrs.gradle.plugin.Scm(
-        "scm:git:git://github.com/hndrs/gradle-git-properties-plugin",
-        "https://github.com/hndrs/gradle-git-properties-plugin"
-    )
-}
-
-
 
 dependencies {
-    implementation("org.eclipse.jgit:org.eclipse.jgit:6.5.0.202303070854-r")
-
-    testImplementation(gradleTestKit())
-    testImplementation(platform("org.junit:junit-bom:5.9.2"))
-    testImplementation("org.junit.jupiter:junit-jupiter")
-    testImplementation(platform("io.kotest:kotest-bom:5.6.2"))
-    testImplementation("io.kotest:kotest-runner-junit5")
-    testImplementation("io.kotest:kotest-assertions-core-jvm")
-    testImplementation("io.mockk:mockk:1.13.5")
+    implementation(libs.jgit)
+    testImplementation(libs.junit.jupiter)
+    testImplementation(libs.mockk)
 }
 
-sonarqube {
+val functionalTest = sourceSets.create("functionalTest")
+val consumerTest = sourceSets.create("consumerTest")
+gradlePlugin.testSourceSets(functionalTest)
+
+listOf(sourceSets.test.get(), functionalTest, consumerTest).forEach { suite ->
+    dependencies {
+        add(suite.implementationConfigurationName, libs.kotest.assertions.core)
+        add(suite.implementationConfigurationName, libs.kotest.runner.junit5)
+    }
+}
+dependencies {
+    add(consumerTest.implementationConfigurationName, gradleTestKit())
+    add(consumerTest.implementationConfigurationName, libs.jgit)
+    add(functionalTest.implementationConfigurationName, libs.jgit)
+}
+
+tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
+    failOnNoDiscoveredTests.set(true)
+}
+
+fun Test.configureTestKit(suite: SourceSet) {
+    group = "verification"
+    testClassesDirs = suite.output.classesDirs
+    classpath = suite.runtimeClasspath
+    // Run TestKit on the build JVM while compiling the plugin for Java 17.
+    javaLauncher.set(javaToolchains.launcherFor {
+        languageVersion.set(JavaLanguageVersion.of(JavaVersion.current().majorVersion))
+    })
+    providers.gradleProperty("testGradleVersion").orNull?.let {
+        systemProperty("testGradleVersion", it)
+    }
+}
+
+val functionalTestTask = tasks.register<Test>("functionalTest") {
+    description = "Run TestKit with the wrapper or -PtestGradleVersion."
+    configureTestKit(functionalTest)
+}
+
+tasks.check { dependsOn(functionalTestTask) }
+
+val pluginRepository = layout.buildDirectory.dir("test-plugin-repository")
+publishing.repositories.maven {
+    name = "testPlugin"
+    url = pluginRepository.get().asFile.toURI()
+}
+
+val cleanPluginRepository = tasks.register<Delete>("cleanPluginRepository") {
+    delete(pluginRepository)
+}
+tasks.withType<PublishToMavenRepository>().configureEach {
+    if (name.endsWith("ToTestPluginRepository")) dependsOn(cleanPluginRepository)
+}
+
+tasks.register<Test>("consumerTest") {
+    configureTestKit(consumerTest)
+    description = "Resolve the locally published plugin from standalone Kotlin and Groovy builds."
+    dependsOn("publishAllPublicationsToTestPluginRepository")
+    inputs.dir(pluginRepository)
+    systemProperty("pluginRepository", pluginRepository.get().asFile.absolutePath)
+    systemProperty("pluginVersion", project.version.toString())
+}
+
+jacoco {
+    toolVersion = libs.versions.jacoco.get()
+}
+
+// TestKit records coverage in the functional suite's execution data.
+tasks.withType<JacocoAgentPropertiesTask>().configureEach {
+    jacocoExecFile.set(layout.buildDirectory.file("jacoco/functionalTest.exec"))
+}
+
+tasks.jacocoTestReport {
+    dependsOn(tasks.test, functionalTestTask)
+    executionData(functionalTestTask.get())
+    reports {
+        xml.required.set(true)
+    }
+}
+
+sonar {
     properties {
         property("sonar.projectKey", "hndrs_gradle-git-properties-plugin")
         property("sonar.organization", "hndrs")
         property("sonar.host.url", "https://sonarcloud.io")
         property("sonar.exclusions", "**/example/**")
     }
-}
-
-configure<JacocoPluginExtension> {
-    toolVersion = "0.8.9"
-}
-tasks.withType<JacocoReport> {
-    reports {
-        xml.apply {
-            this.required.set(true)
-        }
-    }
-    dependsOn(tasks.withType(Assemble::class.java))
-}
-
-tasks.withType<KotlinCompile> {
-    kotlinOptions {
-        freeCompilerArgs = listOf("-Xjsr305=strict")
-        jvmTarget = "17"
-    }
-}
-
-tasks.withType<Test> {
-    useJUnitPlatform()
 }
