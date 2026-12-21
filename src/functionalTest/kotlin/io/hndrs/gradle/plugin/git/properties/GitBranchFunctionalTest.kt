@@ -15,6 +15,24 @@ class GitBranchFunctionalTest : StringSpec({
         }
     }
 
+    "skips a blank GitHub head ref on a push" {
+        withProject {
+            repository().use { it.commitChange() }
+            val ci = mapOf("CI" to "true", "GITHUB_HEAD_REF" to "", "GITHUB_REF_NAME" to "release")
+            runner(TASK, environment = ci).build()
+            properties()["git.branch"] shouldBe "release"
+        }
+    }
+
+    "falls back to the local branch when the CI branch is whitespace" {
+        withProject {
+            repository().use { it.commitChange() }
+            val ci = mapOf("GITLAB_CI" to "true", "CI_COMMIT_REF_NAME" to "  ")
+            runner(TASK, environment = ci).build()
+            properties()["git.branch"] shouldBe "main"
+        }
+    }
+
     val branches = mapOf(
         "main" to emptyMap(),
         "gitlab" to mapOf("GITLAB_CI" to "true", "CI_COMMIT_REF_NAME" to "gitlab"),
