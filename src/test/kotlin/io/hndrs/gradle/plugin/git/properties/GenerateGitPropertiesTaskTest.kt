@@ -1,14 +1,18 @@
 package io.hndrs.gradle.plugin.git.properties
 
+import io.hndrs.gradle.plugin.git.properties.data.BuildHostPropertiesProvider
 import io.kotest.assertions.assertSoftly
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.string.shouldContain
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkConstructor
 import io.mockk.mockkStatic
 import io.mockk.verify
 import org.eclipse.jgit.api.Git
-import org.gradle.api.tasks.TaskExecutionException
+import org.eclipse.jgit.lib.PersonIdent
+import org.gradle.api.GradleException
 import org.gradle.kotlin.dsl.withType
 import org.gradle.testfixtures.ProjectBuilder
 import org.junit.jupiter.api.Test
@@ -28,6 +32,22 @@ class GenerateGitPropertiesPluginTest {
     }
 
     @Test
+    fun `the task input includes the current build host`() {
+        val author = PersonIdent("Tester", "test@example.org")
+        Git.init().setDirectory(project.projectDir).call().use { git ->
+            git.commit().setAllowEmpty(true).setSign(false).setMessage("First")
+                .setAuthor(author).setCommitter(author).call()
+        }
+        mockkConstructor(BuildHostPropertiesProvider::class) {
+            for (host in listOf("runner-one", "runner-two")) {
+                every { anyConstructed<BuildHostPropertiesProvider>().get() } returns mapOf("git.build.host" to host)
+                val task = project.tasks.register(host, GenerateGitPropertiesTask::class.java).get()
+                task.inputs.properties.getValue("contents").toString() shouldContain "git.build.host=$host"
+            }
+        }
+    }
+
+    @Test
     fun `closes the repository when reading Git metadata fails`() {
         val task = project.tasks.withType<GenerateGitPropertiesTask>().first()
         val directory = task.dotGitDirectory.get().asFile
@@ -36,7 +56,7 @@ class GenerateGitPropertiesPluginTest {
 
         mockkStatic(Git::class) {
             every { Git.open(directory) } returns git
-            shouldThrow<TaskExecutionException> { task.generateGitProperties() }
+            shouldThrow<GradleException> { task.generateGitProperties() }
             verify(exactly = 1) { git.close() }
         }
     }
