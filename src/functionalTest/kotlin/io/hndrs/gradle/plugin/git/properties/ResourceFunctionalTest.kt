@@ -5,6 +5,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import org.gradle.testkit.runner.TaskOutcome.SUCCESS
 import org.gradle.testkit.runner.TaskOutcome.UP_TO_DATE
+import java.io.File
 import java.util.zip.ZipFile
 
 class ResourceFunctionalTest : StringSpec({
@@ -34,26 +35,54 @@ class ResourceFunctionalTest : StringSpec({
         }
     }
 
+    "opting out keeps generation available without requiring Git to run tests" {
+        withProject {
+            configure("""
+                apply plugin: 'java'
+                gitProperties { includeInResources.set(false) }
+            """.trimIndent())
+            runner("test").build().task(":$TASK") shouldBe null
+
+            val commit = repository().use { it.commitChange() }
+            runner(TASK).build().task(":$TASK")?.outcome shouldBe SUCCESS
+            properties()["git.commit.id"] shouldBe commit.name
+
+            val result = runner("test").build()
+            result.output shouldContain "Configuration cache entry reused"
+            result.task(":$TASK") shouldBe null
+            resolve("build/resources/main/git.properties").exists() shouldBe false
+        }
+    }
+
     // Use the wrapper because Spring Boot 4 requires a newer Gradle than our minimum.
     if (System.getProperty("testGradleVersion") == null) {
         "bootJar packages the current commit under BOOT-INF/classes" {
             withProject {
-                resolve("build.gradle").writeText("""
-                    plugins {
-                        id 'org.springframework.boot' version '4.2.1'
-                        id 'java'
-                        id 'io.hndrs.git-properties'
-                    }
-                    repositories { mavenCentral() }
-                """.trimIndent())
-                val sources = resolve("src/main/java").apply { mkdirs() }
-                sources.resolve("Main.java").writeText("public class Main { public static void main(String[] args) {} }")
+                configureBoot()
                 val commit = repository().use { it.commitChange() }
                 runner("bootJar").build()
-                ZipFile(resolve("build/libs/app.jar")).use { jar ->
-                    val entry = jar.getEntry("BOOT-INF/classes/git.properties")
-                    jar.getInputStream(entry).bufferedReader().use { it.readText() } shouldContain
-                        "git.commit.id=${commit.name}"
+                assertBootJarCommit(commit.name)
+            }
+        }
+
+        "bootJar alone can request metadata without putting it on the test classpath" {
+            withProject {
+                configureBoot("""
+                    gitProperties { includeInResources.set(false) }
+                    tasks.named('bootJar') {
+                        from(tasks.named('generateGitProperties')) { into 'BOOT-INF/classes' }
+                    }
+                """.trimIndent())
+                repository().use { git ->
+                    git.commitChange()
+                    runner("test").build().task(":$TASK") shouldBe null
+                    runner("test", "bootJar").build()
+                    val next = git.commitChange()
+                    val result = runner("test", "bootJar").build()
+                    result.output shouldContain "Configuration cache entry reused"
+                    result.task(":$TASK")?.outcome shouldBe SUCCESS
+                    resolve("build/resources/main/git.properties").exists() shouldBe false
+                    assertBootJarCommit(next.name)
                 }
             }
         }
@@ -90,3 +119,24 @@ class ResourceFunctionalTest : StringSpec({
         }
     }
 })
+
+private fun File.configureBoot(extra: String = "") {
+    resolve("build.gradle").writeText("""
+        plugins {
+            id 'org.springframework.boot' version '4.2.1'
+            id 'java'
+            id 'io.hndrs.git-properties'
+        }
+        repositories { mavenCentral() }
+        $extra
+    """.trimIndent())
+    val sources = resolve("src/main/java").apply { mkdirs() }
+    sources.resolve("Main.java").writeText("public class Main { public static void main(String[] args) {} }")
+}
+
+private fun File.assertBootJarCommit(commit: String) {
+    ZipFile(resolve("build/libs/app.jar")).use { jar ->
+        val entry = jar.getEntry("BOOT-INF/classes/git.properties")
+        jar.getInputStream(entry).bufferedReader().use { it.readText() } shouldContain "git.commit.id=$commit"
+    }
+}

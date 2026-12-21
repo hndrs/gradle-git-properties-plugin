@@ -20,6 +20,11 @@ kotlin {
     }
 }
 
+// Gradle 8.1.1 compiles Kotlin build scripts with Kotlin 1.8.
+tasks.compileKotlin {
+    compilerOptions.freeCompilerArgs.add("-Xmetadata-version=1.8.0")
+}
+
 repositories {
     mavenCentral()
 }

@@ -54,6 +54,31 @@ tasks.named<GenerateGitPropertiesTask>("generateGitProperties") {
 }
 ```
 
+### Include Git metadata only in a Spring Boot JAR
+
+`gitProperties.includeInResources` defaults to `true`. Set it to `false` to keep Git metadata
+off the main runtime and test classpaths. The `generateGitProperties` task stays available
+for direct use or as an input to a packaging task.
+
+In a Spring Boot project, configure `bootJar` directly in `build.gradle.kts`.
+
+```kotlin
+import org.springframework.boot.gradle.tasks.bundling.BootJar
+
+gitProperties {
+    includeInResources.set(false)
+}
+
+tasks.named<BootJar>("bootJar") {
+    from(tasks.named("generateGitProperties")) {
+        into("BOOT-INF/classes")
+    }
+}
+```
+
+With this configuration, `test` skips Git generation. Running `bootJar` packages the current
+metadata at `BOOT-INF/classes/git.properties`. The plain JAR and `bootRun` omit it.
+
 ### Build cache and runtime classpaths
 
 Gradle tracks the generated content, including the build host and Git configuration. A change to

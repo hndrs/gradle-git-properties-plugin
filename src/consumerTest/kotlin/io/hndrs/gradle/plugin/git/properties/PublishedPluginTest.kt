@@ -27,6 +27,8 @@ class PublishedPluginTest : StringSpec({
                     }
                     rootProject.name = 'consumer'
                 """.trimIndent())
+                val resources = root.resolve("src/main/resources").apply { mkdirs() }
+                resources.resolve("app.txt").writeText("app")
                 val build = root.resolve(if (kotlin) "build.gradle.kts" else "build.gradle")
                 build.writeText("""
                     plugins {
@@ -58,6 +60,11 @@ class PublishedPluginTest : StringSpec({
                 changed.output shouldContain "Configuration cache entry reused"
                 changed.task(":generateGitProperties")?.outcome shouldBe SUCCESS
                 output.readLines() shouldContain "git.branch=feature"
+
+                build.appendText("\ngitProperties { includeInResources.set(false) }\n")
+                runner.build().task(":generateGitProperties") shouldBe null
+                output.exists() shouldBe false
+                output.resolveSibling("app.txt").readText() shouldBe "app"
             } finally {
                 root.deleteRecursively()
             }

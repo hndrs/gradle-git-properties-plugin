@@ -8,12 +8,19 @@ import org.gradle.language.jvm.tasks.ProcessResources
 
 class GitPropertiesPlugin : Plugin<Project> {
     override fun apply(target: Project) {
+        val extension = target.extensions.create("gitProperties", GitPropertiesExtension::class.java)
+        extension.includeInResources.convention(true)
+
         val generate = target.tasks.register("generateGitProperties", GenerateGitPropertiesTask::class.java) {
             group = BasePlugin.BUILD_GROUP
         }
         target.plugins.withType(JavaPlugin::class.java) {
+            val output = generate.flatMap { it.output }
             target.tasks.named(JavaPlugin.PROCESS_RESOURCES_TASK_NAME, ProcessResources::class.java) {
-                from(generate)
+                // An empty source removes both the task dependency and any previously copied file.
+                from(extension.includeInResources.map { include ->
+                    if (include) listOf(output) else emptyList()
+                })
             }
         }
     }
