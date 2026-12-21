@@ -2,6 +2,7 @@ package io.hndrs.gradle.plugin.git.properties
 
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import org.gradle.testkit.runner.TaskOutcome.FROM_CACHE
 import org.gradle.testkit.runner.TaskOutcome.SUCCESS
 import java.io.File
@@ -13,7 +14,9 @@ class GitCacheFunctionalTest : StringSpec({
                 restorePropertiesFromCache(git.commitChange().name)
 
                 val next = git.commitChange()
-                runner(TASK).build().task(":$TASK")?.outcome shouldBe SUCCESS
+                val changed = runner(TASK).build()
+                changed.output shouldContain "Configuration cache entry reused"
+                changed.task(":$TASK")?.outcome shouldBe SUCCESS
                 properties()["git.commit.id"] shouldBe next.name
             }
         }
@@ -34,7 +37,9 @@ class GitCacheFunctionalTest : StringSpec({
                     setString("user", null, "name", "Builder")
                     save()
                 }
-                runner(TASK).build().task(":$TASK")?.outcome shouldBe SUCCESS
+                val changed = runner(TASK).build()
+                changed.output shouldContain "Configuration cache entry reused"
+                changed.task(":$TASK")?.outcome shouldBe SUCCESS
                 properties()["git.commit.id"] shouldBe commit.name
                 properties()["git.build.user.name"] shouldBe "Builder"
             }

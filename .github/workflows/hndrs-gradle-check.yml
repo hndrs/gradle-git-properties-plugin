@@ -58,6 +58,8 @@ jobs:
         java: [17, 21]
         # The build job already tests the wrapper on Java 17.
         include:
+          - gradle: "8.1.1"
+            java: 17
           - gradle: Wrapper
             java: 21
           - gradle: Wrapper
