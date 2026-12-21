@@ -5,6 +5,6 @@ plugins {
     java
 }
 
-tasks.withType(GenerateGitPropertiesTask::class.java) {
-    dotGitDirectory.set(File("../.git"))
+tasks.named<GenerateGitPropertiesTask>("generateGitProperties") {
+    dotGitDirectory.set(layout.projectDirectory.dir("../.git"))
 }

@@ -32,15 +32,26 @@ internal fun File.configure(extra: String = "") {
     """.trimIndent())
 }
 
-internal fun File.runner(vararg tasks: String, environment: Map<String, String> = emptyMap()): GradleRunner {
-    val ci = setOf("GITLAB_CI", "CI", "GITHUB_ACTIONS", "TRAVIS", "GITHUB_HEAD_REF", "GITHUB_REF_NAME")
+internal fun File.runner(
+    vararg tasks: String,
+    environment: Map<String, String> = emptyMap(),
+    buildCache: Boolean = true
+): GradleRunner {
+    val ci = setOf(
+        "GITLAB_CI", "CI_COMMIT_REF_NAME", "CI", "GITHUB_ACTIONS", "GITHUB_HEAD_REF", "GITHUB_REF_NAME",
+        "TRAVIS", "TRAVIS_BRANCH", "BRANCH_OVERRIDE"
+    )
     return GradleRunner.create()
         .withProjectDir(this)
         .withEnvironment(System.getenv() - ci + environment)
         .withPluginClasspath()
         .apply { System.getProperty("testGradleVersion")?.let { withGradleVersion(it) } }
-        .withArguments(*tasks, "--build-cache", "--configuration-cache", "--configuration-cache-problems=fail",
-            "-Dorg.gradle.unsafe.isolated-projects=true", "--stacktrace")
+        .withArguments(
+            *tasks,
+            if (buildCache) "--build-cache" else "--no-build-cache",
+            "--configuration-cache", "--configuration-cache-problems=fail",
+            "-Dorg.gradle.unsafe.isolated-projects=true", "--stacktrace"
+        )
 }
 
 internal fun File.properties(path: String = GENERATED): Properties =
