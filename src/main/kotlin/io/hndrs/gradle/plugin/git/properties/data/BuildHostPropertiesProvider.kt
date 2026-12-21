@@ -9,6 +9,6 @@ class BuildHostPropertiesProvider : GitPropertyProvider {
     }
 
     companion object {
-        private const val GIT_BUILD_HOST = "git.build.host"
+        internal const val GIT_BUILD_HOST = "git.build.host"
     }
 }

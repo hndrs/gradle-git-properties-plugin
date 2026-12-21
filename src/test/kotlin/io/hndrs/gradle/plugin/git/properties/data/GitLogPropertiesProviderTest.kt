@@ -37,6 +37,13 @@ class GitLogPropertiesProviderTest : StringSpec({
 
     val underTest = GitLogPropertiesProvider(git)
 
+    "selecting only the commit ID skips the other commit fields" {
+        val commit = mockk<RevCommit> { every { name } returns testSHA }
+        val repository = mockk<Git> { every { log().setMaxCount(1).call() } returns listOf(commit) }
+
+        GitLogPropertiesProvider(repository, setOf("git.commit.id")).get() shouldBe mapOf("git.commit.id" to testSHA)
+    }
+
     "resolves git branch via git" {
         underTest.get() shouldBe mapOf(
             "git.commit.id" to testSHA,

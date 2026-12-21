@@ -61,6 +61,15 @@ class PublishedPluginTest : StringSpec({
                 changed.task(":generateGitProperties")?.outcome shouldBe SUCCESS
                 output.readLines() shouldContain "git.branch=feature"
 
+                build.appendText("\n" + """
+                    gitProperties {
+                        includeKeys.addAll("git.branch", "git.commit.id", "git.build.host")
+                        excludeKeys.add("git.build.host")
+                    }
+                """.trimIndent())
+                runner.build()
+                output.readLines() shouldBe listOf("git.branch=feature", "git.commit.id=${commit.name}")
+
                 build.appendText("\ngitProperties { includeInResources.set(false) }\n")
                 runner.build().task(":generateGitProperties") shouldBe null
                 output.exists() shouldBe false

@@ -18,6 +18,18 @@ class GitConfigPropertiesProviderTest : StringSpec({
 
     val underTest = GitConfigPropertiesProvider(git)
 
+    "selecting only the remote skips the build user lookup" {
+        val url = "https://example.org/repo.git"
+        val config = mockk<StoredConfig> {
+            every { load() } returns Unit
+            every { getString("remote", "origin", "url") } returns url
+        }
+        val repository = mockk<Git> { every { repository.config } returns config }
+
+        GitConfigPropertiesProvider(repository, setOf("git.remote.origin.url")).get() shouldBe
+            mapOf("git.remote.origin.url" to url)
+    }
+
     "resolves git config properties (remote origin with credentials)" {
 
         every { storedConfig.getString("user", null, "email") } returns "john.smith@gradlemail.com"

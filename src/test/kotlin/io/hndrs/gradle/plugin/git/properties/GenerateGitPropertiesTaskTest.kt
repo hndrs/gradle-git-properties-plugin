@@ -31,13 +31,28 @@ class GenerateGitPropertiesPluginTest {
         }
     }
 
-    @Test
-    fun `the task input includes the current build host`() {
+    private fun createRepository() {
         val author = PersonIdent("Tester", "test@example.org")
         Git.init().setDirectory(project.projectDir).call().use { git ->
             git.commit().setAllowEmpty(true).setSign(false).setMessage("First")
                 .setAuthor(author).setCommitter(author).call()
         }
+    }
+
+    @Test
+    fun `excluding the build host skips hostname lookup`() {
+        createRepository()
+        val task = project.tasks.withType<GenerateGitPropertiesTask>().first()
+        task.excludeKeys.add("git.build.host")
+        mockkConstructor(BuildHostPropertiesProvider::class) {
+            every { anyConstructed<BuildHostPropertiesProvider>().get() } throws java.net.UnknownHostException()
+            task.contents.get() shouldContain "git.commit.id="
+        }
+    }
+
+    @Test
+    fun `the task input includes the current build host`() {
+        createRepository()
         mockkConstructor(BuildHostPropertiesProvider::class) {
             for (host in listOf("runner-one", "runner-two")) {
                 every { anyConstructed<BuildHostPropertiesProvider>().get() } returns mapOf("git.build.host" to host)
