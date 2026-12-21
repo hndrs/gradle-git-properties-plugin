@@ -32,20 +32,25 @@ If the project includes the Gradle-Java-Plugin the `generateGitProperties` task 
 
 When the task is not configured
 
-- it is assumed that a `.git` folder is present in the root of the project.
+- all projects use the `.git` directory in the Gradle root project.
 - the build will fail when an error occurs during the properties generation unless the `--continue-on-error` option is
   provided
-- the output file is `resources/main/git.properties`
+- the output file is `build/resources/main/git.properties` by default
 
-The task can be configured the following way if the defaults are not applicable:
+The plugin does not automatically detect nested Git repositories. If a subproject has its own
+`.git` directory, set `dotGitDirectory` explicitly in that subproject's build script to use its commit
+and branch. The plugin requires a directory and does not support `.git` files, such as those used
+by linked worktrees and many Git submodules.
+
+The following example overrides the repository and output paths in a subproject:
 
 ```kotlin
 import io.hndrs.gradle.plugin.git.properties.GenerateGitPropertiesTask
 
-tasks.withType(GenerateGitPropertiesTask::class.java) {
-    dotGitDirectory.set(File(".git"))
+tasks.named<GenerateGitPropertiesTask>("generateGitProperties") {
+    dotGitDirectory.set(layout.projectDirectory.dir(".git"))
     continueOnError.set(false)
-    output.set(File("resources/main/git.properties"))
+    output.set(layout.buildDirectory.file("custom/git.properties"))
 }
 ```
 

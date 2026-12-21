@@ -52,7 +52,7 @@ abstract class GenerateGitPropertiesTask @Inject constructor(
     abstract val output: RegularFileProperty
 
     init {
-        dotGitDirectory.convention(project.isolated.rootProject.projectDirectory.dir(".git"))
+        dotGitDirectory.fileValue(project.rootDir.resolve(".git"))
         output.convention(project.layout.buildDirectory.file("resources/main/git.properties"))
         continueOnError.convention(false)
     }
