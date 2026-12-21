@@ -28,7 +28,7 @@ class GitBranchPropertiesProvider(
             }
         }
 
-        private const val GIT_BRANCH = "git.branch"
+        internal const val GIT_BRANCH = "git.branch"
         private val CI_ENV_BRANCH_MAPPING = mapOf(
             "GITLAB_CI" to arrayOf("CI_COMMIT_REF_NAME"),
             "GITHUB_ACTIONS" to arrayOf("GITHUB_HEAD_REF", "GITHUB_REF_NAME"),

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Select which properties to write to `git.properties` with `includeKeys` and `excludeKeys`.
+
 ### Changed
 
 - Raised the minimum supported Gradle version to 8.14.9.

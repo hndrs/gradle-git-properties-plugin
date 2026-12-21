@@ -13,6 +13,8 @@ class GitPropertiesPlugin : Plugin<Project> {
 
         val generate = target.tasks.register("generateGitProperties", GenerateGitPropertiesTask::class.java) {
             group = BasePlugin.BUILD_GROUP
+            includeKeys.convention(extension.includeKeys)
+            excludeKeys.convention(extension.excludeKeys)
         }
         target.plugins.withType(JavaPlugin::class.java) {
             val output = generate.flatMap { it.output }

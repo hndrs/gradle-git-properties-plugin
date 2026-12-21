@@ -6,6 +6,7 @@ import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.Provider
 import org.gradle.api.provider.ProviderFactory
+import org.gradle.api.provider.SetProperty
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.Internal
@@ -32,6 +33,12 @@ abstract class GenerateGitPropertiesTask @Inject constructor(
     @get:Option(option = "branch-name", description = "Override the detected branch name")
     abstract val branchName: Property<String>
 
+    @get:Internal
+    abstract val includeKeys: SetProperty<String>
+
+    @get:Internal
+    abstract val excludeKeys: SetProperty<String>
+
     @get:OutputFile
     abstract val output: RegularFileProperty
 
@@ -47,6 +54,8 @@ abstract class GenerateGitPropertiesTask @Inject constructor(
     val contents: Provider<String> = providers.of(GitPropertiesSource::class.java) {
         parameters.directory.set(dotGitDirectory)
         parameters.branch.set(branchName)
+        parameters.includeKeys.set(includeKeys)
+        parameters.excludeKeys.set(excludeKeys)
         parameters.continueOnError.set(continueOnError)
     }
 

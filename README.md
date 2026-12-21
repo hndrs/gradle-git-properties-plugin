@@ -55,6 +55,32 @@ tasks.named<GenerateGitPropertiesTask>("generateGitProperties") {
 }
 ```
 
+### Select properties
+
+By default, the plugin writes all [available properties](#available-properties). Use `includeKeys`
+to generate only the properties your application needs.
+
+```kotlin
+gitProperties {
+    includeKeys.addAll("git.branch", "git.commit.id.abbrev")
+}
+```
+
+To keep the defaults and omit the build machine's hostname and Git user, use `excludeKeys`.
+
+```kotlin
+gitProperties {
+    excludeKeys.addAll("git.build.host", "git.build.user.name", "git.build.user.email")
+}
+```
+
+Use exact property names. An empty `includeKeys` selects all properties. Exclusions take
+precedence, and excluding every selected key produces an empty file. Unknown keys fail the build.
+
+Changes to excluded values leave the task's cache key unchanged. For consistent output across checkouts
+of the same commit, select commit properties such as `git.commit.id`. The branch and remote URL
+can vary between checkouts.
+
 ### Include Git metadata only in a Spring Boot JAR
 
 `gitProperties.includeInResources` defaults to `true`. Set it to `false` to keep Git metadata
@@ -82,7 +108,7 @@ metadata at `BOOT-INF/classes/git.properties`. The plain JAR and `bootRun` omit 
 
 ### Build cache and runtime classpaths
 
-Gradle tracks the generated content, including the build host and Git configuration. A change to
+Gradle tracks the generated content, including the build host and Git configuration by default. A change to
 `git.properties` can also cause tasks such as `test` to run again. If those tasks never rely on
 Git metadata, add [runtime classpath normalization](https://docs.gradle.org/current/userguide/build_cache_concepts.html#normalization)
 to the consuming project's `build.gradle.kts`:

@@ -1,6 +1,6 @@
 package io.hndrs.gradle.plugin.git.properties.data
 
-class GitPropertiesProviderChain private constructor(
+class GitPropertiesProviderChain internal constructor(
     private val providers: Set<GitPropertyProvider>
 ) : GitPropertyProvider {
     override fun get(): Map<String, Any?> {
