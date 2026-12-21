@@ -3,7 +3,12 @@ package io.hndrs.gradle.plugin.git.properties
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.SetProperty
 
+internal const val DEFAULT_COMMIT_ID_ABBREV_LENGTH = 7
+
 interface GitPropertiesExtension {
+    /** Number of characters in git.commit.id.abbrev, from 2 to 40. Defaults to 7. */
+    val commitIdAbbrevLength: Property<Int>
+
     /** Include git.properties in the main resources by default. Manual generation is always available. */
     val includeInResources: Property<Boolean>
 

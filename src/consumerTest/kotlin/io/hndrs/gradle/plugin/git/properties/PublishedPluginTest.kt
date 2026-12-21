@@ -54,6 +54,7 @@ class PublishedPluginTest : StringSpec({
                 second.task(":generateGitProperties")?.outcome shouldBe UP_TO_DATE
                 val output = root.resolve("build/resources/main/git.properties")
                 output.readLines() shouldContain "git.commit.id=${commit.name}"
+                output.readLines() shouldContain "git.commit.id.abbrev=${commit.name.take(7)}"
                 output.readLines() shouldContain "git.branch=main"
 
                 val changed = runner.withEnvironment(ci + ("CI_COMMIT_REF_NAME" to "feature")).build()
@@ -63,12 +64,15 @@ class PublishedPluginTest : StringSpec({
 
                 build.appendText("\n" + """
                     gitProperties {
-                        includeKeys.addAll("git.branch", "git.commit.id", "git.build.host")
+                        commitIdAbbrevLength.set(12)
+                        includeKeys.addAll("git.branch", "git.commit.id", "git.commit.id.abbrev", "git.build.host")
                         excludeKeys.add("git.build.host")
                     }
                 """.trimIndent())
                 runner.build()
-                output.readLines() shouldBe listOf("git.branch=feature", "git.commit.id=${commit.name}")
+                output.readLines() shouldBe listOf(
+                    "git.branch=feature", "git.commit.id=${commit.name}", "git.commit.id.abbrev=${commit.name.take(12)}"
+                )
 
                 build.appendText("\ngitProperties { includeInResources.set(false) }\n")
                 runner.build().task(":generateGitProperties") shouldBe null

@@ -81,6 +81,20 @@ Changes to excluded values leave the task's cache key unchanged. For consistent 
 checkouts of the same commit, select stable values such as `git.commit.id`. The branch, remote
 URL and available tags can vary between checkouts.
 
+### Abbreviated commit ID
+
+By default, `git.commit.id.abbrev` contains the first seven characters of the commit ID.
+Set `commitIdAbbrevLength` to a value from 2 to 40 to choose a different prefix length.
+
+```kotlin
+gitProperties {
+    commitIdAbbrevLength.set(12)
+}
+```
+
+The prefix has a fixed length and may match more than one commit. This setting leaves
+`git.commit.id` and `git.commit.id.describe` unchanged.
+
 ### Tags and commit descriptions
 
 Both properties use annotated and lightweight tags available in the local checkout.

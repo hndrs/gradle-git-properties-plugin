@@ -1,5 +1,6 @@
 package io.hndrs.gradle.plugin.git.properties.data
 
+import io.hndrs.gradle.plugin.git.properties.DEFAULT_COMMIT_ID_ABBREV_LENGTH
 import org.eclipse.jgit.api.Git
 import org.eclipse.jgit.lib.Constants
 import org.eclipse.jgit.revwalk.RevCommit
@@ -7,7 +8,8 @@ import java.time.Instant
 
 class GitLogPropertiesProvider internal constructor(
     private val git: Git,
-    private val keys: Set<String>
+    private val keys: Set<String>,
+    private val abbrevLength: Int = DEFAULT_COMMIT_ID_ABBREV_LENGTH
 ) : GitPropertyProvider {
 
     constructor(git: Git) : this(git, supportedKeys)
@@ -16,14 +18,14 @@ class GitLogPropertiesProvider internal constructor(
         val selected = fields.filterKeys { it in keys }
         if (selected.isEmpty()) return emptyMap()
         val commit = git.log().setMaxCount(1).call().firstOrNull() ?: return emptyMap()
-        val metadata = CommitMetadata(git, commit)
+        val metadata = CommitMetadata(git, commit, abbrevLength)
         return selected.mapValues { (_, read) -> metadata.read() }
     }
 
     companion object {
         private val fields = mapOf<String, CommitMetadata.() -> Any?>(
             "git.commit.id" to { commit.name },
-            "git.commit.id.abbrev" to { commit.name.substring(0, 7) },
+            "git.commit.id.abbrev" to { commit.name.take(abbrevLength) },
             "git.commit.id.describe" to { describe() },
             "git.tags" to { tagNames() },
             "git.commit.signed" to { commit.rawGpgSignature != null },
@@ -37,7 +39,11 @@ class GitLogPropertiesProvider internal constructor(
     }
 }
 
-private class CommitMetadata(private val git: Git, val commit: RevCommit) {
+private class CommitMetadata(
+    private val git: Git,
+    val commit: RevCommit,
+    val abbrevLength: Int
+) {
     private val tags by lazy(LazyThreadSafetyMode.NONE) {
         git.repository.refDatabase.getRefsByPrefix(Constants.R_TAGS)
     }

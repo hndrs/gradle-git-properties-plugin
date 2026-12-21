@@ -34,6 +34,9 @@ abstract class GenerateGitPropertiesTask @Inject constructor(
     abstract val branchName: Property<String>
 
     @get:Internal
+    abstract val commitIdAbbrevLength: Property<Int>
+
+    @get:Internal
     abstract val includeKeys: SetProperty<String>
 
     @get:Internal
@@ -46,6 +49,7 @@ abstract class GenerateGitPropertiesTask @Inject constructor(
         dotGitDirectory.fileValue(project.rootDir.resolve(".git"))
         output.convention(project.layout.buildDirectory.file("generated/resources/git/git.properties"))
         continueOnError.convention(false)
+        commitIdAbbrevLength.convention(DEFAULT_COMMIT_ID_ABBREV_LENGTH)
     }
 
     // Snapshot the contents once, including Git configuration outside .git and the build host.
@@ -54,6 +58,7 @@ abstract class GenerateGitPropertiesTask @Inject constructor(
     val contents: Provider<String> = providers.of(GitPropertiesSource::class.java) {
         parameters.directory.set(dotGitDirectory)
         parameters.branch.set(branchName)
+        parameters.commitIdAbbrevLength.set(commitIdAbbrevLength)
         parameters.includeKeys.set(includeKeys)
         parameters.excludeKeys.set(excludeKeys)
         parameters.continueOnError.set(continueOnError)
