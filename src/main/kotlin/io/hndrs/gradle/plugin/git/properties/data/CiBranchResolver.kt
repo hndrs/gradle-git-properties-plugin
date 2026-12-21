@@ -1,0 +1,27 @@
+package io.hndrs.gradle.plugin.git.properties.data
+
+internal class CiBranchResolver(
+    private val strategies: List<CiBranchStrategy> = defaultStrategies
+) {
+    fun resolve(getEnv: Environment): String? {
+        fun env(name: String) = getEnv(name)?.takeIf(String::isNotBlank)
+        fun enabled(name: String): Boolean {
+            val value = env(name) ?: return false
+            return !value.equals("false", ignoreCase = true)
+        }
+
+        return strategies.firstNotNullOfOrNull { strategy ->
+            if (strategy.indicators.none(::enabled)) return@firstNotNullOfOrNull null
+            strategy.resolve(::env)?.takeIf(String::isNotBlank)
+        }
+    }
+
+    private companion object {
+        val defaultStrategies = listOf(
+            GitLab, GitHubActions, Travis, Jenkins, TeamCity, Bamboo,
+            CircleCI, AzurePipelines, BitbucketPipelines, CodeBuild,
+            // Older builds may supply GitHub refs with only the generic CI flag.
+            GitHubFallback
+        )
+    }
+}
