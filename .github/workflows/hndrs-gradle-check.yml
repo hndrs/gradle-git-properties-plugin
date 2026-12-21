@@ -85,6 +85,17 @@ jobs:
         if: ${{ !cancelled() && steps.functional.outcome != 'skipped' }}
         run: ./gradlew consumerTest
 
+      - name: Save failed compatibility test reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compatibility-gradle-${{ matrix.gradle }}-java-${{ matrix.java }}
+          path: |
+            build/reports/tests/functionalTest/
+            build/reports/tests/consumerTest/
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Restore unit test results
         if: matrix.gradle == 'Wrapper' && matrix.java == 17
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
