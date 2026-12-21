@@ -140,22 +140,43 @@ normalization {
 This applies to all runtime classpath inputs in that project. The JAR still contains the current
 metadata. Leave normalization disabled if a task uses these properties to determine its result.
 
-### Behaviour on CI environments
+### Branch detection on CI
 
-As you may know, CI environments handle the git repository differently and probably only checkout detached HEADs
-This plugin handles the branch resolution for
+CI runners often check out a commit with a detached HEAD. To populate `git.branch`, the plugin
+first checks for a non-blank branch override, then looks for a ref from the active CI provider.
+If neither is available, it uses the local Git branch or the commit ID on a detached HEAD.
 
-- Github Actions
-- Gitlab CI
-- Travis CI
+For each provider, the plugin checks these variables from left to right and skips blank values.
 
-If you are using a different CI service you can provide the branch name via the `branch-name` option
+| CI provider | Branch or tag variables in priority order |
+| --- | --- |
+| AWS CodeBuild | `CODEBUILD_WEBHOOK_HEAD_REF`, `CODEBUILD_WEBHOOK_TRIGGER`, `CODEBUILD_SOURCE_VERSION` |
+| Azure Pipelines | `SYSTEM_PULLREQUEST_SOURCEBRANCH`, `BUILD_SOURCEBRANCH` |
+| Bamboo | `bamboo_repository_pr_sourceBranch`, `bamboo_planRepository_branch`, `bamboo_planRepository_branchName`, `BAMBOO_PLANREPOSITORY_BRANCH` |
+| Bitbucket Pipelines | `BITBUCKET_BRANCH`, `BITBUCKET_TAG` |
+| CircleCI | `CIRCLE_BRANCH`, `CIRCLE_TAG` |
+| GitHub Actions | `GITHUB_HEAD_REF`, `GITHUB_REF_NAME` |
+| GitLab CI | `CI_COMMIT_REF_NAME` |
+| Jenkins | `CHANGE_BRANCH`, `BRANCH_NAME`, `GIT_LOCAL_BRANCH`, `GIT_BRANCH` |
+| TeamCity | `TEAMCITY_BUILD_BRANCH`, `teamcity.build.branch` |
+| Travis CI | `TRAVIS_BRANCH` |
+
+For Jenkins, the plugin drops the `origin/` prefix from `GIT_BRANCH`.
+Azure and CodeBuild refs such as `refs/heads/feature/login` become `feature/login`.
+CodeBuild accepts `branch/` and `tag/` webhook triggers. For `CODEBUILD_SOURCE_VERSION`,
+only explicit `refs/heads/` and `refs/tags/` values are used.
+
+On [TeamCity](https://www.jetbrains.com/help/teamcity/predefined-build-parameters.html),
+set the build parameter `env.TEAMCITY_BUILD_BRANCH` to `%teamcity.build.branch%`
+to expose the branch to Gradle. The plugin ignores the `<default>` placeholder.
+
+To override detection for a single run, pass the branch name to the task.
 
 ```bash
-./gradlew generateGitProperties --branch-name=$CI_SPECIFIC_ENV
+./gradlew generateGitProperties --branch-name="feature/login"
 ```
 
-#### Available Properties
+### Available Properties
 
 ```properties
 git.branch=main
