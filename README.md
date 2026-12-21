@@ -39,8 +39,7 @@ When the task is not configured
 
 The plugin does not automatically detect nested Git repositories. If a subproject has its own
 `.git` directory, set `dotGitDirectory` explicitly in that subproject's build script to use its commit
-and branch. The plugin requires a directory and does not support `.git` files, such as those used
-by linked worktrees and many Git submodules.
+and branch. A `.git` file pointing to a linked worktree or submodule is supported.
 
 The following example overrides the repository and output paths in a subproject:
 

@@ -14,7 +14,7 @@ class GitLogPropertiesProvider(
                     GIT_COMMIT_ID to it.name,
                     GIT_COMMIT_SIGNED to (it.rawGpgSignature != null),
                     GIT_COMMIT_ID_ABBREV to it.name.substring(0, 7),
-                    GIT_COMMIT_MESSAGE_FULL to it.fullMessage.trim(),
+                    GIT_COMMIT_MESSAGE_FULL to it.fullMessage.removeSuffix("\n").removeSuffix("\r"),
                     GIT_COMMIT_MESSAGE_SHORT to it.shortMessage,
                     GIT_COMMIT_TIME to Instant.ofEpochSecond(it.commitTime.toLong()),
                     GIT_COMMIT_USER_EMAIL to it.authorIdent.emailAddress,

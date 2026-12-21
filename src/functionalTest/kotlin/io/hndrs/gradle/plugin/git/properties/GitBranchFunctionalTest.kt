@@ -33,8 +33,18 @@ class GitBranchFunctionalTest : StringSpec({
         }
     }
 
+    "a blank override falls back to CI" {
+        withProject {
+            repository().use { it.commitChange() }
+            val ci = mapOf("CI" to "true", "GITHUB_REF_NAME" to "release")
+            runner(TASK, "--branch-name=  ", environment = ci).build()
+            properties()["git.branch"] shouldBe "release"
+        }
+    }
+
     val branches = mapOf(
         "main" to emptyMap(),
+        "actions" to mapOf("GITHUB_ACTIONS" to "true", "GITHUB_REF_NAME" to "actions"),
         "gitlab" to mapOf("GITLAB_CI" to "true", "CI_COMMIT_REF_NAME" to "gitlab"),
         "travis" to mapOf("TRAVIS" to "true", "TRAVIS_BRANCH" to "travis"),
         "pull-request" to mapOf("CI" to "true", "GITHUB_HEAD_REF" to "pull-request"),

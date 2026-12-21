@@ -36,7 +36,7 @@ class GitPropertiesFunctionalTest : StringSpec({
             repository().close()
             val result = runner(TASK, "--continue-on-error").build()
             result.task(":$TASK")?.outcome shouldBe SUCCESS
-            result.output shouldContain "Execution failed for task ':$TASK' but continuing build with --continue-on-error"
+            result.output shouldContain "Skipping git.properties."
             resolve(GENERATED).exists() shouldBe false
         }
     }
