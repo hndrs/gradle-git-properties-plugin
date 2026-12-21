@@ -8,7 +8,7 @@ import java.util.Properties
 import kotlin.io.path.createTempDirectory
 
 internal const val TASK = "generateGitProperties"
-internal const val GENERATED = "build/resources/main/git.properties"
+internal const val GENERATED = "build/generated/resources/git/git.properties"
 
 internal fun withProject(test: File.() -> Unit) {
     val directory = createTempDirectory("git-properties-").toFile()

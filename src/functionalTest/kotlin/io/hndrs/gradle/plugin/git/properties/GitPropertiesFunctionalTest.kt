@@ -21,6 +21,7 @@ class GitPropertiesFunctionalTest : StringSpec({
             repository().use { it.commitChange() }
             runner("classes").build().task(":$TASK")?.outcome shouldBe SUCCESS
             resolve(GENERATED).exists() shouldBe true
+            resolve("build/resources/main/git.properties").exists() shouldBe true
         }
     }
 
