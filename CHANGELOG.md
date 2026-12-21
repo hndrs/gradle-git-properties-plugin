@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Detect Git branches on AWS CodeBuild, Azure Pipelines, Bamboo, Bitbucket Pipelines, CircleCI, Jenkins and TeamCity.
 - List annotated and lightweight tags pointing to HEAD in `git.tags`.
 - Generate `git.commit.id.describe` when an annotated or lightweight tag is reachable from HEAD.
 - Select which properties to write to `git.properties` with `includeKeys` and `excludeKeys`.
