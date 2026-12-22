@@ -74,6 +74,10 @@ val functionalTest = sourceSets.create("functionalTest")
 val consumerTest = sourceSets.create("consumerTest")
 gradlePlugin.testSourceSets(functionalTest)
 
+listOf(functionalTest, consumerTest).forEach { suite ->
+    kotlin.sourceSets.named(suite.name) { kotlin.srcDir("src/testKit/kotlin") }
+}
+
 listOf(sourceSets.test.get(), functionalTest, consumerTest).forEach { suite ->
     dependencies {
         add(suite.implementationConfigurationName, libs.kotest.assertions.core)

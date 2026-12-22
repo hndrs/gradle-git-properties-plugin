@@ -9,6 +9,7 @@ Run `./gradlew test functionalTest consumerTest` for the full suite.
 | All cache and up-to-date scenarios | `./gradlew functionalTest --tests '*.cache.*'` |
 | Configuration cache reuse | `./gradlew functionalTest --tests '*ConfigurationCacheFunctionalTest'` |
 | Build cache restoration, including tags | `./gradlew functionalTest --tests '*BuildCacheFunctionalTest'` |
+| Parallel subprojects with distinct settings | `./gradlew functionalTest --tests '*IsolatedProjectsBuildCacheFunctionalTest'` |
 | Up-to-date checks | `./gradlew functionalTest --tests '*UpToDateFunctionalTest'` |
 | Published plugin in Kotlin and Groovy builds | `./gradlew consumerTest` |
 
@@ -25,6 +26,10 @@ The configuration cache and up-to-date suites disable the build cache. Tests tha
 also restore outputs live in the build cache suites.
 
 ## Gradle compatibility
+
+Functional and consumer builds run with Isolated Projects and the configuration cache.
+Gradle warnings and configuration cache problems fail these builds. Both suites use
+`src/testKit` to select the isolation flag for the Gradle version under test.
 
 Use `./gradlew functionalTest consumerTest -PtestGradleVersion=8.14.9` to run TestKit
 against a specific Gradle version. Omit the property to use the wrapper and include
