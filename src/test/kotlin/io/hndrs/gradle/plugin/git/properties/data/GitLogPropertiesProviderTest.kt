@@ -57,7 +57,7 @@ class GitLogPropertiesProviderTest : StringSpec({
                     every { rawGpgSignature } returns ByteArray(0)
                     every { fullMessage } returns message
                     every { shortMessage } returns message.lines().first()
-                    every { commitTime } returns timestamp.epochSecond.toInt()
+                    every { committerIdent } returns PersonIdent(author, timestamp)
                     every { authorIdent } returns author
                 }
             )

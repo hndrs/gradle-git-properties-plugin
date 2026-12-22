@@ -15,8 +15,11 @@ import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.file.shouldNotExist
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import org.eclipse.jgit.lib.PersonIdent
 import org.gradle.testkit.runner.TaskOutcome.FAILED
 import org.gradle.testkit.runner.TaskOutcome.SUCCESS
+import java.time.Instant
+import java.time.ZoneOffset
 
 class GitPropertiesFunctionalTest : StringSpec({
     "help leaves the Git task unconfigured even when Java is applied" {
@@ -37,6 +40,20 @@ class GitPropertiesFunctionalTest : StringSpec({
             val commit = initialCommit()
             runner(TASK).build().task(":$TASK")?.outcome shouldBe SUCCESS
             properties()["git.commit.id"] shouldBe commit.name
+        }
+    }
+
+    "git.commit.time preserves the first second beyond the signed 32-bit timestamp range" {
+        withProject {
+            val timestamp = Instant.parse("2038-01-19T03:14:08Z")
+            val committer = PersonIdent("Builder", "builder@example.org", timestamp, ZoneOffset.ofHours(2))
+            repository().use { git ->
+                git.commit().setAuthor("Developer", "dev@example.org").setCommitter(committer)
+                    .setAllowEmpty(true).setSign(false).setMessage("Future commit").call()
+            }
+
+            runner(TASK).build()
+            properties()["git.commit.time"] shouldBe timestamp.toString()
         }
     }
 

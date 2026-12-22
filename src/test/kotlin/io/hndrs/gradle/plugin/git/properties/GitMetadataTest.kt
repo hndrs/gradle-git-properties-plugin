@@ -22,6 +22,8 @@ class GitMetadataTest : StringSpec({
         extension.commitIdAbbrevLength.set(12)
         extension.branchName.set("release")
         val author = PersonIdent("Developer", "dev@example.org")
+        val timestamp = Instant.parse("2040-01-01T10:00:00Z")
+        val committer = PersonIdent(author, timestamp)
         val commit = Git.init().setDirectory(directory.asFile).call().use { git ->
             git.repository.config.apply {
                 setString("remote", "origin", "url", "https://user@example.org/repo")
@@ -29,7 +31,7 @@ class GitMetadataTest : StringSpec({
                 setString("user", null, "email", "build@example.org")
                 save()
             }
-            git.commit().setAuthor(author).setCommitter(author).setAllowEmpty(true).setSign(false)
+            git.commit().setAuthor(author).setCommitter(committer).setAllowEmpty(true).setSign(false)
                 .setMessage("Subject\n\nBody").call().also {
                     git.tag().setName("v1,preview").setAnnotated(false).call()
                 }
@@ -48,7 +50,7 @@ class GitMetadataTest : StringSpec({
             id.get() shouldBe commit.name
             idAbbrev.get() shouldBe commit.name.take(12)
             idDescribe.get() shouldBe "v1,preview"
-            time.get() shouldBe Instant.ofEpochSecond(commit.commitTime.toLong())
+            time.get() shouldBe timestamp
             signed.get() shouldBe false
             message.short.get() shouldBe "Subject"
             message.full.get() shouldBe "Subject\n\nBody"

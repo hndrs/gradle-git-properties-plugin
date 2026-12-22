@@ -4,7 +4,6 @@ import io.hndrs.gradle.plugin.git.properties.DEFAULT_COMMIT_ID_ABBREV_LENGTH
 import org.eclipse.jgit.api.Git
 import org.eclipse.jgit.lib.Constants
 import org.eclipse.jgit.revwalk.RevCommit
-import java.time.Instant
 
 internal class GitLogPropertiesProvider(
     private val git: Git,
@@ -31,7 +30,7 @@ internal class GitLogPropertiesProvider(
             "git.commit.signed" to { commit.rawGpgSignature != null },
             "git.commit.message.full" to { commit.fullMessage.removeSuffix("\n").removeSuffix("\r") },
             "git.commit.message.short" to { commit.shortMessage },
-            "git.commit.time" to { Instant.ofEpochSecond(commit.commitTime.toLong()) },
+            "git.commit.time" to { commit.committerIdent.whenAsInstant },
             "git.commit.user.email" to { commit.authorIdent.emailAddress },
             "git.commit.user.name" to { commit.authorIdent.name },
         )
