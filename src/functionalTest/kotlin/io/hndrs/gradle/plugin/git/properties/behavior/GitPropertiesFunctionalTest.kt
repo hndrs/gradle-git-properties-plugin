@@ -1,0 +1,61 @@
+package io.hndrs.gradle.plugin.git.properties.behavior
+
+import io.hndrs.gradle.plugin.git.properties.GENERATED
+import io.hndrs.gradle.plugin.git.properties.TASK
+import io.hndrs.gradle.plugin.git.properties.command
+import io.hndrs.gradle.plugin.git.properties.git
+import io.hndrs.gradle.plugin.git.properties.initialCommit
+import io.hndrs.gradle.plugin.git.properties.properties
+import io.hndrs.gradle.plugin.git.properties.repository
+import io.hndrs.gradle.plugin.git.properties.runner
+import io.hndrs.gradle.plugin.git.properties.withProject
+import io.kotest.assertions.assertSoftly
+import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import org.gradle.testkit.runner.TaskOutcome.FAILED
+import org.gradle.testkit.runner.TaskOutcome.SUCCESS
+
+class GitPropertiesFunctionalTest : StringSpec({
+    "generates properties from the current commit" {
+        withProject {
+            val commit = initialCommit()
+            runner(TASK).build().task(":$TASK")?.outcome shouldBe SUCCESS
+            properties()["git.commit.id"] shouldBe commit.name
+        }
+    }
+
+    "fails on a repository without a commit" {
+        withProject {
+            repository().close()
+            runner(TASK).buildAndFail().task(":$TASK")?.outcome shouldBe FAILED
+        }
+    }
+
+    "continues after an empty repository error when requested" {
+        withProject {
+            repository().close()
+            val result = runner(TASK, "--continue-on-error").build()
+            assertSoftly(result) {
+                task(":$TASK")?.outcome shouldBe SUCCESS
+                output shouldContain "Skipping git.properties."
+            }
+            resolve(GENERATED).exists() shouldBe false
+        }
+    }
+
+    "a signed commit preserves leading whitespace in its full message" {
+        withProject {
+            repository().close()
+            val key = resolve("signing-key").absolutePath
+            command("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", key)
+            git("-c", "gpg.format=ssh", "-c", "user.signingKey=$key", "commit", "-S", "--allow-empty",
+                "--cleanup=verbatim", "-m", "  subject\n\nbody  ")
+            runner(TASK).build()
+            assertSoftly(properties()) {
+                this["git.commit.signed"] shouldBe "true"
+                this["git.commit.message.full"] shouldBe "  subject\n\nbody  "
+            }
+        }
+    }
+})

@@ -1,0 +1,182 @@
+package io.hndrs.gradle.plugin.git.properties.cache
+
+import io.hndrs.gradle.plugin.git.properties.GENERATED
+import io.hndrs.gradle.plugin.git.properties.TASK
+import io.hndrs.gradle.plugin.git.properties.assertJarCommit
+import io.hndrs.gradle.plugin.git.properties.commitChange
+import io.hndrs.gradle.plugin.git.properties.configure
+import io.hndrs.gradle.plugin.git.properties.configureBoot
+import io.hndrs.gradle.plugin.git.properties.initialCommit
+import io.hndrs.gradle.plugin.git.properties.properties
+import io.hndrs.gradle.plugin.git.properties.repository
+import io.hndrs.gradle.plugin.git.properties.runner
+import io.hndrs.gradle.plugin.git.properties.withProject
+import io.kotest.assertions.assertSoftly
+import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import org.gradle.testkit.runner.TaskOutcome.SUCCESS
+import org.gradle.testkit.runner.TaskOutcome.UP_TO_DATE
+import java.io.File
+
+class ConfigurationCacheFunctionalTest : StringSpec({
+    "CI branch changes refresh the file without reconfiguring the build" {
+        withProject {
+            initialCommit()
+            val ci = mapOf("CI" to "true", "GITHUB_REF_NAME" to "develop")
+            runner(TASK, buildCache = false).build()
+            properties()["git.branch"] shouldBe "main"
+
+            assertBranchOnReuse("develop", ci)
+            assertBranchOnReuse("feature", ci + ("GITHUB_HEAD_REF" to "feature"))
+            assertBranchOnReuse("main", emptyMap())
+        }
+    }
+
+    "a branch override stays up to date when the CI branch changes" {
+        withProject {
+            initialCommit()
+            val ci = mapOf("GITLAB_CI" to "true", "CI_COMMIT_REF_NAME" to "feature")
+            runner(TASK, "--branch-name=release", environment = ci, buildCache = false).build()
+            val local = runner(TASK, "--branch-name=release", buildCache = false).build()
+            local.assertConfigurationCacheReused(UP_TO_DATE)
+            properties()["git.branch"] shouldBe "release"
+        }
+    }
+
+    "removing a provider override restores CI branch tracking" {
+        withProject {
+            configure("tasks.named('$TASK') { branchName.set(providers.environmentVariable('BRANCH_OVERRIDE')) }")
+            initialCommit()
+            val ci = mapOf("TRAVIS" to "true", "TRAVIS_BRANCH" to "one")
+            runner(TASK, environment = ci, buildCache = false).build()
+            properties()["git.branch"] shouldBe "one"
+
+            assertBranchOnReuse("release", ci + ("BRANCH_OVERRIDE" to "release"))
+            assertBranchOnReuse("one", ci)
+            assertBranchOnReuse("two", ci + ("TRAVIS_BRANCH" to "two"))
+        }
+    }
+
+    "custom paths survive a local branch switch at the same commit" {
+        withProject {
+            configure("""
+                tasks.named('$TASK') {
+                    dotGitDirectory.set(layout.projectDirectory.dir('checkout/.git'))
+                    output.set(layout.buildDirectory.file('custom/git.properties'))
+                }
+            """.trimIndent())
+            val output = "build/custom/git.properties"
+            resolve("checkout").repository().use { git ->
+                val commit = git.commitChange()
+                runner(TASK, buildCache = false).build()
+                properties(output)["git.branch"] shouldBe "main"
+
+                git.checkout().setCreateBranch(true).setName("feature").call()
+                val changed = runner(TASK, buildCache = false).build()
+                changed.assertConfigurationCacheReused(SUCCESS)
+                assertSoftly(properties(output)) {
+                    this["git.commit.id"] shouldBe commit.name
+                    this["git.branch"] shouldBe "feature"
+                }
+                resolve(GENERATED).exists() shouldBe false
+            }
+        }
+    }
+
+    "subprojects use the root checkout and their own build directory on reuse" {
+        withProject {
+            resolve("settings.gradle").appendText("\ninclude 'app'\n")
+            resolve("build.gradle").writeText("")
+            val app = resolve("app").apply { mkdirs() }
+            app.configure("layout.buildDirectory.set(layout.projectDirectory.dir('out'))")
+            repository().use { git ->
+                val first = git.commitChange()
+                runner(":app:$TASK", buildCache = false).build()
+                val output = "out/generated/resources/git/git.properties"
+                app.properties(output)["git.commit.id"] shouldBe first.name
+
+                val next = git.commitChange()
+                val changed = runner(":app:$TASK", buildCache = false).build()
+                changed.assertConfigurationCacheReused(SUCCESS, ":app:$TASK")
+                app.properties(output)["git.commit.id"] shouldBe next.name
+            }
+        }
+    }
+
+    "provider-backed selection can change when reusing the configuration cache" {
+        withProject {
+            configure("gitProperties { includeKeys.add(providers.environmentVariable('SELECTED_KEY')) }")
+            val commit = initialCommit()
+            runner(TASK, environment = mapOf("SELECTED_KEY" to "git.commit.id"), buildCache = false).build()
+            properties().toMap() shouldBe mapOf("git.commit.id" to commit.name)
+
+            val changed = runner(TASK, environment = mapOf("SELECTED_KEY" to "git.branch"), buildCache = false).build()
+            changed.assertConfigurationCacheReused(SUCCESS)
+            properties().toMap() shouldBe mapOf("git.branch" to "main")
+        }
+    }
+
+    "a missing checkout fails by default and recovers after a skipped generation" {
+        withProject {
+            runner(TASK, buildCache = false).buildAndFail().output shouldContain "Cannot read Git metadata"
+            runner(TASK, "--continue-on-error", buildCache = false).build()
+            resolve(GENERATED).exists() shouldBe false
+
+            val commit = initialCommit()
+            val recovered = runner(TASK, "--continue-on-error", buildCache = false).build()
+            recovered.assertConfigurationCacheReused(SUCCESS)
+            properties()["git.commit.id"] shouldBe commit.name
+        }
+    }
+
+    "opting out keeps generation available without requiring Git to run tests" {
+        withProject {
+            configure("""
+                apply plugin: 'java'
+                gitProperties { includeInResources.set(false) }
+            """.trimIndent())
+            runner("test", buildCache = false).build().task(":$TASK") shouldBe null
+
+            val commit = initialCommit()
+            runner(TASK, buildCache = false).build().task(":$TASK")?.outcome shouldBe SUCCESS
+            properties()["git.commit.id"] shouldBe commit.name
+
+            val result = runner("test", buildCache = false).build()
+            assertSoftly(result) {
+                output shouldContain "Configuration cache entry reused"
+                task(":$TASK") shouldBe null
+            }
+            resolve("build/resources/main/git.properties").exists() shouldBe false
+        }
+    }
+
+    if (System.getProperty("testGradleVersion") == null) {
+        "bootJar alone can request metadata without putting it on the test classpath" {
+            withProject {
+                configureBoot("""
+                    gitProperties { includeInResources.set(false) }
+                    tasks.named('bootJar') {
+                        from(tasks.named('generateGitProperties')) { into 'BOOT-INF/classes' }
+                    }
+                """.trimIndent())
+                repository().use { git ->
+                    git.commitChange()
+                    runner("test", buildCache = false).build().task(":$TASK") shouldBe null
+                    runner("test", "bootJar", buildCache = false).build()
+                    val next = git.commitChange()
+                    val result = runner("test", "bootJar", buildCache = false).build()
+                    result.assertConfigurationCacheReused(SUCCESS)
+                    resolve("build/resources/main/git.properties").exists() shouldBe false
+                    assertJarCommit("BOOT-INF/classes/git.properties", next.name)
+                }
+            }
+        }
+    }
+})
+
+private fun File.assertBranchOnReuse(expected: String, environment: Map<String, String>) {
+    val result = runner(TASK, environment = environment, buildCache = false).build()
+    result.assertConfigurationCacheReused(SUCCESS)
+    properties()["git.branch"] shouldBe expected
+}
