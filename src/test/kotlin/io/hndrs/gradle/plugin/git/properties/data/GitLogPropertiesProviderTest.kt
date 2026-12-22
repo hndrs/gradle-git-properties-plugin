@@ -5,6 +5,7 @@ import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import org.eclipse.jgit.api.DescribeCommand
 import org.eclipse.jgit.api.Git
 import org.eclipse.jgit.lib.PersonIdent
 import org.eclipse.jgit.revwalk.RevCommit
@@ -46,10 +47,34 @@ class GitLogPropertiesProviderTest : StringSpec({
         GitLogPropertiesProvider(repository, setOf("git.commit.id")).get() shouldBe mapOf("git.commit.id" to testSHA)
     }
 
+    "all three description fields share a single describe call" {
+        val commit = mockk<RevCommit>()
+        val command = mockk<DescribeCommand> {
+            every { setTarget(commit) } returns this
+            every { setTags(true) } returns this
+            every { setLong(true) } returns this
+            every { call() } returns "release-rc-1-12-gabc1234"
+        }
+        val repository = mockk<Git> {
+            every { log().setMaxCount(1).call() } returns listOf(commit)
+            every { repository.refDatabase.getRefsByPrefix("refs/tags/") } returns listOf(mockk())
+            every { describe() } returns command
+        }
+        val expected = mapOf(
+            "git.commit.id.describe" to "release-rc-1-12-gabc1234",
+            "git.closest.tag.name" to "release-rc-1",
+            "git.closest.tag.commit.count" to 12
+        )
+        GitLogPropertiesProvider(repository, expected.keys).get() shouldBe expected
+        verify(exactly = 1) { command.call() }
+    }
+
     "resolves commit properties without walking history when there are no tags" {
         underTest.get() shouldBe mapOf(
             "git.commit.id" to testSHA,
             "git.commit.id.describe" to null,
+            "git.closest.tag.name" to null,
+            "git.closest.tag.commit.count" to null,
             "git.tags" to null,
             "git.commit.id.abbrev" to testSHA.substring(0, 7),
             "git.commit.message.full" to testFullMessage,
