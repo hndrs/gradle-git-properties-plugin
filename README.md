@@ -118,6 +118,10 @@ These properties use annotated and lightweight tags available in the local check
 - `git.closest.tag.commit.count` counts commits reachable from HEAD but outside the
   tag's history, like `git rev-list <tag>..HEAD --count`.
 
+To find the closest tag, JGit considers only tags on HEAD or its ancestors. It follows parent links
+from HEAD. For example, if `v1.0.0-rc1` is three commits behind HEAD and `v1.0.0` is
+one commit ahead, JGit selects `v1.0.0-rc1` and reports a count of `3`.
+
 | `git.commit.id.describe` | `git.closest.tag.name` | `git.closest.tag.commit.count` |
 | --- | --- | --- |
 | `v1.0.0-rc1` | `v1.0.0-rc1` | `0` |
