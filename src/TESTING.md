@@ -5,7 +5,7 @@ Run `./gradlew test functionalTest consumerTest` for the full suite.
 | What to check | Command |
 | --- | --- |
 | Unit tests for providers, task defaults and property formatting | `./gradlew test` |
-| Plugin behavior in real Gradle builds | `./gradlew functionalTest --tests '*.behavior.*'` |
+| Plugin behaviour in real Gradle builds | `./gradlew functionalTest --tests '*.behavior.*'` |
 | All cache and up-to-date scenarios | `./gradlew functionalTest --tests '*.cache.*'` |
 | Configuration cache reuse | `./gradlew functionalTest --tests '*ConfigurationCacheFunctionalTest'` |
 | Build cache restoration, including tags | `./gradlew functionalTest --tests '*BuildCacheFunctionalTest'` |

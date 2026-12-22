@@ -24,27 +24,37 @@ In 1.0.0, `classes` depended directly on `generateGitProperties`. The generator 
 `build/generated/resources/git/git.properties`, and `processResources` copies it to
 `build/resources/main/git.properties`. Both paths follow the project's build directory.
 
-If another task needs the generated file, pass the output provider so Gradle can infer
+If another task needs the generated file, pass the task provider so Gradle can infer
 the dependency. This example in `build.gradle.kts` collects the file in `build/metadata`.
 
 ```kotlin
-import io.hndrs.gradle.plugin.git.properties.GenerateGitPropertiesTask
-
-val gitFile = tasks.named<GenerateGitPropertiesTask>("generateGitProperties")
-    .flatMap { it.output }
-
 tasks.register<Copy>("collectGitProperties") {
-    from(gitFile)
+    from(tasks.named("generateGitProperties"))
     into(layout.buildDirectory.dir("metadata"))
 }
 ```
 
-## Check repository settings
+## Configure the extension
 
-Existing task settings still work and take precedence over the new
-[`gitProperties` extension](configuration.md). By default each subproject reads
+The [`gitProperties` extension](../README.md#configuration) now exposes all settings.
+You can move existing task settings into this block and remove the task class import.
+`GenerateGitPropertiesTask` remains public for typed integrations.
+
+```kotlin
+gitProperties {
+    dotGitDirectory.set(layout.projectDirectory.dir("../.git"))
+    branchName.set(providers.environmentVariable("RELEASE_BRANCH"))
+    continueOnError.set(true)
+    output.set(layout.buildDirectory.file("custom/git.properties"))
+}
+```
+
+Keep only the overrides you need. The `generateGitProperties` task and its
+`--branch-name` and `--continue-on-error` options remain available.
+
+By default, each subproject reads
 `.git` from the Gradle root and writes to its own build directory. If the Git root
-is elsewhere, [select it explicitly](configuration.md#select-the-git-repository).
+is elsewhere, [select it explicitly](../README.md#select-the-git-repository).
 
 If a Git read fails with `continueOnError` enabled, the generator removes stale
 output. Make sure the application can start without the resource in that case.
@@ -53,10 +63,10 @@ output. Make sure the application can start without the resource in that case.
 
 The default file can now contain tag names, a commit description and a commit count.
 CI branch detection also covers more providers. If consumers expect an exact set
-of fields, [select those keys](configuration.md#select-properties) before publishing.
+of fields, [select those keys](../README.md#select-git-properties) before publishing.
 
 Gradle now tracks the rendered metadata as the task input. A change to Git's internal
 files alone can leave generation up to date. A tag change or a different build user
 can change the output even when the commit stays the same.
 
-[Configuration](configuration.md) · [Changelog](../CHANGELOG.md) · [README](../README.md)
+[Configuration](../README.md#configuration) · [Changelog](../CHANGELOG.md) · [README](../README.md)
