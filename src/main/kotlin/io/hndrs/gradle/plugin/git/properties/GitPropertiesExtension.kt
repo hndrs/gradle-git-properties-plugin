@@ -11,7 +11,7 @@ internal const val DEFAULT_COMMIT_ID_ABBREV_LENGTH = 7
 
 abstract class GitPropertiesExtension @Inject constructor(providers: ProviderFactory) {
     /** Read Git values independently of file generation and key selection. */
-    val metadata = GitMetadata(providers, this)
+    val metadata = GitMetadata(MetadataProviders(providers, this))
 
     /** Git directory or pointer file. Defaults to .git in the Gradle root project. */
     abstract val dotGitDirectory: DirectoryProperty
