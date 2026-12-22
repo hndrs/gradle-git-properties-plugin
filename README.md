@@ -48,22 +48,27 @@ From a Git checkout with at least one commit, process the resources and inspect 
 cat build/resources/main/git.properties
 ```
 
-Example output for a commit tagged `v1.0.0`.
+This excerpt shows the output for this repository’s `v1.0.0` commit.
 
 ```properties
 git.branch=main
-git.commit.id=e2f8a7bb72036e7a7a03ba243ca0414914cdfa82
-git.commit.id.abbrev=e2f8a7b
-git.commit.time=2023-05-24T21:42:38Z
+git.commit.id=b6fca1710bdd20cd7998ad1f865a71960a8f9b47
+git.commit.id.abbrev=b6fca17
+git.commit.time=2023-05-27T11:41:02Z
 git.tags=v1.0.0
 ```
 
-By default, the file includes all [available properties](#available-properties).
+By default, the plugin writes all [available properties](#available-properties). These can include
+email addresses, commit messages, the remote URL and the build machine’s hostname.
+[Select the properties you want to share](#select-git-properties) before distributing a JAR.
+
 In Java projects, `processResources` copies the generated file into the main resources.
 Running `classes` or `jar` includes both steps automatically.
 
 Without the Java plugin, omit `java` and run `./gradlew generateGitProperties` to write
 `build/generated/resources/git/git.properties`, or use the [Provider API](#use-git-metadata-in-gradle-tasks).
+
+To try the plugin in this repository, [run the sample project](#try-the-sample).
 
 ## Configuration
 
@@ -262,9 +267,8 @@ This example shows all 17 supported keys. The plugin omits missing and blank val
 - `git.build.user.*` comes from the build machine’s Git configuration.
 - `git.commit.user.*` identifies the author. `git.commit.time` records the committer’s timestamp in UTC.
 - `git.commit.signed` indicates whether a signature is present. The plugin does not verify it.
-
-The file can include email addresses, commit messages, the remote URL and the build
-machine's hostname. Review the keys before distributing a JAR.
+- `git.remote.origin.url` omits HTTP(S) credentials, query strings and fragments.
+  SSH usernames and repository paths may still be visible.
 
 ```properties
 git.branch=main
@@ -290,17 +294,18 @@ git.tags=release/v1,stable
 
 The plugin considers annotated and lightweight tags on HEAD or its ancestors in the local checkout.
 
-| Property | Example | Meaning |
+| Property | At `v1.0.0` | Three commits later |
 | --- | --- | --- |
-| `git.tags` | `stable,v1.0.0` | All tags pointing to HEAD, in alphabetical order |
-| `git.commit.id.describe` | `v1.0.0-3-ge2f8a7b` | A tag-based identifier for HEAD |
-| `git.closest.tag.name` | `v1.0.0` | The closest reachable tag selected by JGit |
-| `git.closest.tag.commit.count` | `3` | Commits reachable from HEAD but not from that tag |
+| `git.tags` | `v1.0.0` | Omitted |
+| `git.commit.id.describe` | `v1.0.0` | `v1.0.0-3-g04fcc44` |
+| `git.closest.tag.name` | `v1.0.0` | `v1.0.0` |
+| `git.closest.tag.commit.count` | `0` | `3` |
 
-The plugin omits `git.tags` when HEAD has no tags. If no tag is reachable, as can happen
-in shallow CI checkouts, it omits all four properties.
+`git.tags` lists all tags on HEAD in alphabetical order. When several tags point to the
+same commit, JGit may select a different tag from native Git. The count includes commits
+reachable from HEAD but not from the selected tag.
 
-When several tags point to the same commit, JGit may select a different tag from native Git.
+If no tag is reachable, as can happen in shallow CI checkouts, the plugin omits all four properties.
 
 ## Branch detection on CI
 
@@ -366,6 +371,7 @@ The commit ID stays the same across checkouts, but other values can vary.
 | `git.branch` | The branch checked out or reported by CI |
 | `git.remote.origin.url` | The URL used to clone the repository |
 | `git.tags` | The tags pointing to the commit in the local checkout |
+| `git.commit.id.describe`, `git.closest.tag.name`, `git.closest.tag.commit.count` | Fetching tags or more history can change which tag is closest and the commit count |
 
 For example, if you exclude `git.build.host`, a hostname change alone leaves the
 `generateGitProperties` cache key unchanged. A task that uses `gitProperties.metadata.build.host`
