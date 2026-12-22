@@ -16,20 +16,23 @@
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-Trace your builds back to the exact Git commit. Generate `git.properties` or
-access Git metadata directly in your Gradle tasks.
+Trace each build back to its Git commit. Generate `git.properties` for your application
+or use Git metadata directly in Gradle tasks.
 
-- [Choose which properties to publish](#select-git-properties), from a single commit ID to the full set of [available properties](#available-properties).
-- [Use Git metadata in Gradle tasks](#use-git-metadata-in-gradle-tasks).
-- [Identify the closest tag](#tags-and-commit-descriptions) and count the commits since that release.
-- [Detect the branch on CI](#branch-detection-on-ci), even when the checkout has a detached HEAD.
-- [Reuse Gradle’s caches](#gradle-caching) and [keep metadata off the test classpath](#package-metadata-only-in-the-jar).
+- [Choose which properties to publish](#select-git-properties) and [keep metadata off the test classpath](#package-metadata-only-in-the-jar).
+- [Use typed, lazy providers](#use-git-metadata-in-gradle-tasks) to put the commit ID in a JAR filename.
+- [Find the closest tag](#tags-and-commit-descriptions) and count the commits since that release.
+- [Detect branches on 10 CI platforms](#branch-detection-on-ci), even with a detached HEAD.
+- [Reuse Gradle’s configuration and build caches](#gradle-caching) and build with Isolated Projects.
+- Access the packaged metadata through Spring Boot’s `GitProperties` bean.
 
 > Upgrading from 1.0.0? See the [migration guide](docs/migration.md).
 
 ## Quick start
 
-Add the plugin to your application's `build.gradle.kts`.
+Use Gradle 8.14.9 or later running on Java 17 or later.
+
+For a Java application, add the plugin to `build.gradle.kts`.
 
 ```kotlin
 plugins {
@@ -45,14 +48,26 @@ From a Git checkout with at least one commit, process the resources and inspect 
 cat build/resources/main/git.properties
 ```
 
-`generateGitProperties` writes to `build/generated/resources/git/git.properties`.
-With the Java plugin, `processResources` copies the file to `build/resources/main/git.properties`.
+Example output for a commit tagged `v1.0.0`.
+
+```properties
+git.branch=main
+git.commit.id=e2f8a7bb72036e7a7a03ba243ca0414914cdfa82
+git.commit.id.abbrev=e2f8a7b
+git.commit.time=2023-05-24T21:42:38Z
+git.tags=v1.0.0
+```
+
+By default, the file includes all [available properties](#available-properties).
+In Java projects, `processResources` copies the generated file into the main resources.
 Running `classes` or `jar` includes both steps automatically.
+
+Without the Java plugin, omit `java` and run `./gradlew generateGitProperties` to write
+`build/generated/resources/git/git.properties`, or use the [Provider API](#use-git-metadata-in-gradle-tasks).
 
 ## Configuration
 
-Configure `gitProperties` in each project that needs Git metadata. By default,
-the plugin includes all [available properties](#available-properties) in the main Java resources.
+Configure `gitProperties` in each project that needs Git metadata.
 
 | Extension property | Default | Purpose |
 | --- | --- | --- |
@@ -157,9 +172,8 @@ tasks.jar {
 }
 ```
 
-Each value under `gitProperties.metadata` is a read-only Gradle `Provider`. Pass it directly
-to a task input so Gradle can resolve it lazily. Reading a value does not run
-`generateGitProperties` or require the Java plugin.
+Each value under `gitProperties.metadata` is a read-only Gradle `Provider`.
+Reading a value does not run `generateGitProperties`.
 
 | Path under `gitProperties.metadata` | Provided type |
 | --- | --- |
@@ -219,8 +233,12 @@ object BuildInfo {
 
 ## Available properties
 
-This example shows all supported keys. Missing and blank values are omitted.
-The build user comes from Git configuration, while the commit user is the author.
+This example shows all 17 supported keys. The plugin omits missing and blank values.
+
+- `git.build.user.*` comes from the build machine’s Git configuration.
+- `git.commit.user.*` identifies the author. `git.commit.time` records the committer’s timestamp in UTC.
+- `git.commit.signed` indicates whether a signature is present. The plugin does not verify it.
+
 The file can include email addresses, commit messages, the remote URL and the build
 machine's hostname. Review the keys before distributing a JAR.
 
@@ -350,16 +368,9 @@ For example, if you exclude `git.build.host`, a hostname change alone leaves the
 `generateGitProperties` cache key unchanged. A task that uses `gitProperties.metadata.build.host`
 as an input still tracks the hostname.
 
-Pass providers directly to task inputs so Gradle can resolve them lazily.
-
-```kotlin
-tasks.jar {
-    archiveClassifier.set(gitProperties.metadata.commit.idAbbrev)
-}
-```
-
-Calling `.get()` during configuration makes the value a configuration input.
-When it changes, Gradle may need to configure the build again.
+Pass providers directly to task inputs, as in the [JAR filename example](#use-git-metadata-in-gradle-tasks).
+Calling `.get()` during configuration makes the value a configuration input. When it changes,
+Gradle may need to configure the build again.
 
 ### Isolated Projects and configuration cache
 
