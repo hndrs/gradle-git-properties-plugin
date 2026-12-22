@@ -89,5 +89,6 @@ internal fun collectMetadata(
         if (BuildHostPropertiesProvider.GIT_BUILD_HOST in keys) add(BuildHostPropertiesProvider())
     }
     val values = GitPropertiesProviderChain(providers, partial).get()
-    return GitSnapshot(values, branchProvider?.source)
+    val source = if (GitBranchPropertiesProvider.GIT_BRANCH in values) branchProvider?.resolved?.source else null
+    return GitSnapshot(values, source)
 }

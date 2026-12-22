@@ -332,7 +332,7 @@ For a single run, `--branch-name` takes precedence over `gitProperties.branchNam
 
 ## Inspect Git metadata
 
-Run `./gradlew gitPropertiesReport` to see which branch the plugin detected and why.
+Run `./gradlew -q gitPropertiesReport` to see which branch the plugin detected and why.
 For example, a GitHub Actions pull request might show the following output.
 
 ```text
@@ -344,13 +344,14 @@ Repository
   Commits since tag       26
 ```
 
-The report uses the settings of `generateGitProperties` without running it. If you
-request both tasks together, the report also reflects `--branch-name` and
-`--continue-on-error` passed to `generateGitProperties`.
+The report uses the settings of `generateGitProperties` without running it.
+It labels branch overrides from the extension or task as `Configured branch`.
+If you request both tasks together, the report also reflects `--branch-name`
+and `--continue-on-error` passed to `generateGitProperties`.
 
-The report lists all 17 keys. It marks absent values with `[missing]` and keys outside
-your selection with `[excluded]`. If an individual lookup fails, the report marks
-the affected values with `[unavailable]` and still shows the rest.
+The report lists all 17 keys. The status column shows whether each key is included
+or excluded. An absent value appears as `[missing]`. If a lookup fails, the affected
+values appear as `[unavailable]`. Use `--debug` for details about failed lookups.
 
 Before running this task in CI, check who can read the logs. The report prints
 commit messages, names, email addresses, the build hostname and the sanitised

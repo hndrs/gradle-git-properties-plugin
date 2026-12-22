@@ -10,17 +10,12 @@ internal class GitBranchPropertiesProvider(
     private val ciBranchResolver: CiBranchResolver = CiBranchResolver()
 ) : GitPropertyProvider {
 
-    var source: String? = null
-        private set
+    val resolved: ResolvedBranch by lazy(LazyThreadSafetyMode.NONE) { resolve() }
 
-    override fun get(): Map<String, Any?> {
-        val branch = resolve()
-        source = branch.source
-        return mapOf(GIT_BRANCH to branch.name)
-    }
+    override fun get(): Map<String, Any?> = mapOf(GIT_BRANCH to resolved.name)
 
     private fun resolve(): ResolvedBranch {
-        branchName?.takeIf(String::isNotBlank)?.let { return ResolvedBranch(it, "gitProperties.branchName") }
+        branchName?.takeIf(String::isNotBlank)?.let { return ResolvedBranch(it, "Configured branch") }
         ciBranchResolver.resolve()?.let { return it }
         val head = git.repository.fullBranch
         return if (ObjectId.isId(head)) ResolvedBranch(head, "Detached HEAD")

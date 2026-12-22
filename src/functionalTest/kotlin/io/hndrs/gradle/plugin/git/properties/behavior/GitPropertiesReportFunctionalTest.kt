@@ -48,16 +48,16 @@ class GitPropertiesReportFunctionalTest : StringSpec({
                 this shouldContain "Include in resources false"
                 this shouldContain "Abbreviation length 12"
                 this shouldContain "Selected 2 of 17"
-                this shouldContain "git.commit.id ${commit.name}\n"
-                this shouldContain "git.branch main\n"
-                this shouldContain "git.closest.tag.name v1 [excluded]"
-                this shouldContain "git.tags [missing] [excluded]"
-                this shouldContain "git.build.user.name Private Builder [excluded]"
-                this shouldContain "git.build.user.email private@example.org [excluded]"
-                this shouldContain "git.commit.user.name Developer [excluded]"
-                this shouldContain "git.commit.user.email dev@example.org [excluded]"
-                this shouldContain "git.commit.message.short Subject [excluded]"
-                this shouldContain "git.remote.origin.url https://example.org/private-repository [excluded]"
+                this shouldContain "git.commit.id included ${commit.name}\n"
+                this shouldContain "git.branch included main\n"
+                this shouldContain "git.closest.tag.name excluded v1"
+                this shouldContain "git.tags excluded [missing]"
+                this shouldContain "git.build.user.name excluded Private Builder"
+                this shouldContain "git.build.user.email excluded private@example.org"
+                this shouldContain "git.commit.user.name excluded Developer"
+                this shouldContain "git.commit.user.email excluded dev@example.org"
+                this shouldContain "git.commit.message.short excluded Subject"
+                this shouldContain "git.remote.origin.url excluded https://example.org/private-repository"
             }
         }
     }
@@ -76,7 +76,11 @@ class GitPropertiesReportFunctionalTest : StringSpec({
 
             val output = runner("gitPropertiesReport").build().output
             val rows = output.lineSequence().map { it.trim() }.filter { it.startsWith("git.") }
-                .associate { it.substringBefore(' ') to it.substringAfter(' ').trim() }
+                .associate { row ->
+                    val (key, status, value) = row.split(Regex(" +"), limit = 3)
+                    status shouldBe "included"
+                    key to value
+                }
             assertSoftly {
                 rows shouldBe original.stringPropertyNames().associateWith { original.getProperty(it) }
                 rows["git.remote.origin.url"] shouldBe "https://example.org/private-repository"
@@ -90,9 +94,39 @@ class GitPropertiesReportFunctionalTest : StringSpec({
     "shows the full commit message on one line and escapes control characters" {
         withProject {
             initialCommit()
-            git("commit", "--allow-empty", "-m", "Résumé", "-m", "Details\u001b[0m")
+            git("commit", "--allow-empty", "-m", "Résumé", "-m", "Details\u001b[0m literal\\n")
             val output = runner("gitPropertiesReport").build().output
-            output shouldContain "Résumé\\n\\nDetails\\u001b[0m"
+            output shouldContain "Résumé\\n\\nDetails\\u001b[0m literal\\\\n"
+        }
+    }
+
+    "quiet mode keeps selection separate from a commit message ending in a status marker" {
+        withProject {
+            initialCommit()
+            git("commit", "--allow-empty", "-m", "Release [excluded]")
+            val result = runner("-q", "gitPropertiesReport").build()
+            result.output.replace(Regex(" +"), " ") shouldContain
+                "git.commit.message.short included Release [excluded]"
+        }
+    }
+
+    "a task override skips an unusable extension provider" {
+        withProject {
+            initialCommit()
+            configure("""
+                gitProperties {
+                    branchName.set(providers.environmentVariable('BRANCH_OVERRIDE').map {
+                        throw new GradleException('unused extension')
+                    })
+                }
+                tasks.named('generateGitProperties') { branchName.set('release') }
+            """.trimIndent())
+            val env = mapOf("BRANCH_OVERRIDE" to "unused")
+            val result = runner("gitPropertiesReport", environment = env).build()
+            assertSoftly(result.output.replace(Regex(" +"), " ")) {
+                this shouldContain "Branch release"
+                this shouldContain "Source Configured branch"
+            }
         }
     }
 
@@ -105,6 +139,18 @@ class GitPropertiesReportFunctionalTest : StringSpec({
             assertSoftly(result.output.replace(Regex(" +"), " ")) {
                 this shouldContain "Branch release"
                 this shouldContain "Source --branch-name"
+            }
+        }
+    }
+
+    "a blank command line override leaves the detected branch source intact" {
+        withProject {
+            initialCommit()
+            val env = mapOf("GITHUB_ACTIONS" to "true", "GITHUB_HEAD_REF" to "topic")
+            val result = runner(TASK, "--branch-name= ", "gitPropertiesReport", environment = env).build()
+            assertSoftly(result.output.replace(Regex(" +"), " ")) {
+                this shouldContain "Branch topic"
+                this shouldContain "Source GitHub Actions (GITHUB_HEAD_REF)"
             }
         }
     }
@@ -123,8 +169,8 @@ class GitPropertiesReportFunctionalTest : StringSpec({
             val result = runner("gitPropertiesReport").build()
             result.task(":$TASK") shouldBe null
             assertSoftly(result.output.replace(Regex(" +"), " ")) {
-                this shouldContain "Source generateGitProperties.branchName"
-                this shouldContain "git.branch task-branch [excluded]"
+                this shouldContain "Source Configured branch"
+                this shouldContain "git.branch excluded task-branch"
                 this shouldContain "Commit ${commit.name.take(10)}"
                 this shouldContain "Selected 1 of 17"
             }
@@ -143,9 +189,9 @@ class GitPropertiesReportFunctionalTest : StringSpec({
             val result = runner(TASK, "gitPropertiesReport").build()
             properties()["git.commit.id"] shouldBe commit.name
             assertSoftly(result.output.replace(Regex(" +"), " ")) {
-                this shouldContain "git.branch main"
-                this shouldContain "git.commit.id ${commit.name}"
-                this shouldContain "git.tags [unavailable] [excluded]"
+                this shouldContain "git.branch included main"
+                this shouldContain "git.commit.id included ${commit.name}"
+                this shouldContain "git.tags excluded [unavailable]"
             }
         }
     }
@@ -167,13 +213,13 @@ class GitPropertiesReportFunctionalTest : StringSpec({
             val output = runner("gitPropertiesReport", environment = ci).build().output
             assertSoftly(output.replace(Regex(" +"), " ")) {
                 this shouldContain "Branch release"
-                this shouldContain "Source gitProperties.branchName"
+                this shouldContain "Source Configured branch"
                 this shouldContain "Closest tag None"
                 this shouldNotContain "Commits since tag"
                 this shouldContain "Selected 17 of 17"
-                this shouldContain "git.remote.origin.url [missing]"
-                this shouldContain "git.commit.user.email dev@example.org"
-                this shouldNotContain "[excluded]"
+                this shouldContain "git.remote.origin.url included [missing]"
+                this shouldContain "git.commit.user.email included dev@example.org"
+                this shouldNotContain " excluded "
             }
         }
     }

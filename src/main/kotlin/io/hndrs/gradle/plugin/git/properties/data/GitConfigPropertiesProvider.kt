@@ -16,7 +16,7 @@ internal class GitConfigPropertiesProvider(
         if (selected.isEmpty()) return emptyMap()
         val config = git.repository.config.also { it.load() }
         return buildMap {
-            for ((key, read) in selected) readPart(partial) { put(key, read(config)) }
+            for ((key, read) in selected) readMetadataPart(partial, key) { put(key, read(config)) }
         }
     }
 

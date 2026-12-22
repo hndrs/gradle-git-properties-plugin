@@ -38,7 +38,7 @@ abstract class GenerateGitPropertiesTask @Inject constructor(
     @Option(option = "branch-name", description = "Override the detected branch name")
     internal fun overrideBranch(value: String) {
         branchName.set(value)
-        branchFromOption.set(true)
+        branchFromOption.set(value.isNotBlank())
     }
 
     @get:Internal

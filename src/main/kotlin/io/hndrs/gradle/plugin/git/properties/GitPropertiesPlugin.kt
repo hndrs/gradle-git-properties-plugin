@@ -33,7 +33,6 @@ class GitPropertiesPlugin : Plugin<Project> {
             dotGitDirectory.set(generation.dotGitDirectory)
             branchName.set(generation.branchName)
             branchFromOption.set(generation.branchFromOption)
-            extensionBranch.set(extension.branchName)
             continueOnError.set(generation.continueOnError)
             includeInResources.set(extension.includeInResources)
             commitIdAbbrevLength.set(generation.commitIdAbbrevLength)

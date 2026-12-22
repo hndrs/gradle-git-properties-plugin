@@ -18,7 +18,7 @@ internal class GitLogPropertiesProvider(
         val commit = git.log().setMaxCount(1).call().firstOrNull() ?: return emptyMap()
         val metadata = CommitMetadata(git, commit, abbrevLength)
         return buildMap {
-            for ((key, read) in selected) readPart(partial) { put(key, metadata.read()) }
+            for ((key, read) in selected) readMetadataPart(partial, key) { put(key, metadata.read()) }
         }
     }
 
