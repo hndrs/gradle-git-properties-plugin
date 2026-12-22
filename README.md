@@ -153,13 +153,9 @@ abbreviation lengths still fail the build. For a single run, use
 
 ### Use Git metadata in Gradle tasks
 
-Give each JAR a filename such as `app-1.0-e2f8a7b.jar` without packaging `git.properties`.
+Include the abbreviated commit ID in the JAR filename, for example `app-1.0-e2f8a7b.jar`.
 
 ```kotlin
-gitProperties {
-    includeInResources.set(false)
-}
-
 tasks.jar {
     archiveClassifier.set(gitProperties.metadata.commit.idAbbrev)
 }
