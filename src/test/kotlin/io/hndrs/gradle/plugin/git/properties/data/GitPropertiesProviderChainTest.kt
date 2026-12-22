@@ -1,17 +1,18 @@
 package io.hndrs.gradle.plugin.git.properties.data
 
-import io.hndrs.gradle.plugin.git.properties.PropertiesFileWriter
+import io.hndrs.gradle.plugin.git.properties.renderProperties
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 
 class GitPropertiesProviderChainTest : StringSpec({
     "combines all properties without changing their types" {
-        GitPropertiesProviderChain.of(
+        val providers = setOf(
             GitPropertyProvider { mapOf("key" to "value") },
             GitPropertyProvider { mapOf("key1" to "value1") },
             GitPropertyProvider { mapOf("key2" to "value2") },
             GitPropertyProvider { mapOf("key3" to 3) },
-        ).get() shouldBe mapOf(
+        )
+        GitPropertiesProviderChain(providers).get() shouldBe mapOf(
             "key" to "value",
             "key1" to "value1",
             "key2" to "value2",
@@ -20,21 +21,22 @@ class GitPropertiesProviderChainTest : StringSpec({
     }
 
     "a later provider can replace an earlier value with null" {
-        val chain = GitPropertiesProviderChain.of(
+        val providers = setOf(
             GitPropertyProvider { mapOf("branch" to "main", "count" to 0) },
             GitPropertyProvider { mapOf("branch" to null) }
         )
 
-        chain.get() shouldBe mapOf("branch" to null, "count" to 0)
+        GitPropertiesProviderChain(providers).get() shouldBe mapOf("branch" to null, "count" to 0)
     }
 
     "renders the combined properties in key order" {
-        val values = GitPropertiesProviderChain.of(
+        val providers = setOf(
             GitPropertyProvider { mapOf("key3" to 3) },
             GitPropertyProvider { mapOf("key2" to "value2") },
             GitPropertyProvider { mapOf("key" to "value") },
             GitPropertyProvider { mapOf("key1" to "value1") },
-        ).get()
-        PropertiesFileWriter(values).render() shouldBe "key=value\nkey1=value1\nkey2=value2\nkey3=3\n"
+        )
+        val values = GitPropertiesProviderChain(providers).get()
+        renderProperties(values) shouldBe "key=value\nkey1=value1\nkey2=value2\nkey3=3\n"
     }
 })

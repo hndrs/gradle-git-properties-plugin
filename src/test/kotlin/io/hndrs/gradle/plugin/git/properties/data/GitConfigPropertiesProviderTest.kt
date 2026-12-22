@@ -15,7 +15,7 @@ class GitConfigPropertiesProviderTest : StringSpec({
             every { getString("user", null, "name") } returns "John Smith"
         }
 
-        GitConfigPropertiesProvider(git).get() shouldBe mapOf(
+        GitConfigPropertiesProvider(git, GitConfigPropertiesProvider.supportedKeys).get() shouldBe mapOf(
             "git.build.user.email" to "john.smith@gradlemail.com",
             "git.build.user.name" to "John Smith",
             "git.remote.origin.url" to "https://github.com/hndrs/repo.git"

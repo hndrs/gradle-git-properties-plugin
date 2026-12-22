@@ -60,7 +60,7 @@ abstract class GenerateGitPropertiesTask @Inject constructor(
         parameters.includeKeys.set(includeKeys)
         parameters.excludeKeys.set(excludeKeys)
         parameters.continueOnError.set(continueOnError)
-    }.map { PropertiesFileWriter(it).render() }
+    }.map(::renderProperties)
 
     @TaskAction
     fun generateGitProperties() {

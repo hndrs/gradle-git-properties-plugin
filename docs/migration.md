@@ -63,6 +63,17 @@ is elsewhere, [select it explicitly](../README.md#select-the-git-repository).
 If a Git read fails with `continueOnError` enabled, the generator removes stale
 output. Make sure the application can start without the resource in that case.
 
+## Replace direct imports of implementation classes
+
+If you only configure the plugin through Gradle, no changes are needed for this step.
+Build logic that imported classes from `io.hndrs.gradle.plugin.git.properties.data`
+should use the [metadata providers](../README.md#use-git-metadata-in-gradle-tasks).
+For example, use `gitProperties.metadata.commit.id` to supply a commit ID to another task.
+
+If you used `PropertiesFileWriter` or `String.escapeLF()` to create `git.properties`,
+use `generateGitProperties` and select the fields with `includeKeys` or `excludeKeys`.
+The task escapes values for Java's `Properties` format.
+
 ## Review what you publish
 
 The default file can now contain tag names, a commit description and a commit count.

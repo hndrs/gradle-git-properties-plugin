@@ -5,12 +5,10 @@ import org.eclipse.jgit.lib.Config
 import java.net.URI
 import java.net.URISyntaxException
 
-class GitConfigPropertiesProvider internal constructor(
+internal class GitConfigPropertiesProvider(
     private val git: Git,
     private val keys: Set<String>
 ) : GitPropertyProvider {
-
-    constructor(git: Git) : this(git, supportedKeys)
 
     override fun get(): Map<String, Any?> {
         val selected = fields.filterKeys { it in keys }
@@ -25,7 +23,7 @@ class GitConfigPropertiesProvider internal constructor(
             "git.build.user.name" to { it.getString("user", null, "name") },
             "git.remote.origin.url" to { it.getString("remote", "origin", "url")?.sanitise() },
         )
-        internal val supportedKeys = fields.keys
+        val supportedKeys = fields.keys
     }
 }
 
