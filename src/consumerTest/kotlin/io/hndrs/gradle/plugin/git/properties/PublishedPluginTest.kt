@@ -53,15 +53,22 @@ class PublishedPluginTest : StringSpec({
             build.appendText("\n" + """
                 gitProperties {
                     dotGitDirectory.set(layout.projectDirectory.dir(".git"))
+                    output.set(layout.buildDirectory.file("custom/git.properties"))
+                    continueOnError.set(false)
+                    branchName.set("release")
                     commitIdAbbrevLength.set(12)
                     includeKeys.addAll("git.branch", "git.commit.id", "git.commit.id.abbrev", "git.build.host")
                     excludeKeys.add("git.build.host")
                 }
             """.trimIndent())
             runner.build()
-            output.readLines() shouldBe listOf(
-                "git.branch=feature", "git.commit.id=$commit", "git.commit.id.abbrev=${commit.take(12)}"
+            val expected = listOf(
+                "git.branch=release", "git.commit.id=$commit", "git.commit.id.abbrev=${commit.take(12)}"
             )
+            assertSoftly {
+                root.resolve("build/custom/git.properties").readLines() shouldBe expected
+                output.readLines() shouldBe expected
+            }
 
             build.appendText("\ngitProperties { includeInResources.set(false) }\n")
             runner.build().task(":generateGitProperties") shouldBe null

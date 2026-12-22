@@ -51,20 +51,31 @@ gitProperties {
 For a subproject with its own repository, use `layout.projectDirectory.dir(".git")` in the
 subproject's build script. A `.git` file pointing to a linked worktree or submodule also works.
 
-A Git read failure fails the build. With `--continue-on-error`, the task removes any previous
-output and the build continues without it.
+### Change the output file
 
-An explicit task setting takes precedence over the extension. You can also customize the output path.
+`processResources` automatically picks up the configured output. Keep the generated
+file outside `build/resources/main` so the two tasks write to separate locations.
 
 ```kotlin
-import io.hndrs.gradle.plugin.git.properties.GenerateGitPropertiesTask
-
-tasks.named<GenerateGitPropertiesTask>("generateGitProperties") {
-    dotGitDirectory.set(layout.projectDirectory.dir(".git"))
-    continueOnError.set(false)
+gitProperties {
     output.set(layout.buildDirectory.file("custom/git.properties"))
 }
 ```
+
+### Handle Git read failures
+
+A Git read failure stops the build by default. If you also build from source archives
+without a `.git` directory, you can allow the build to continue without Git metadata.
+
+```kotlin
+gitProperties {
+    continueOnError.set(true)
+}
+```
+
+The plugin removes any stale output when a read fails. Invalid property names and
+abbreviation lengths still fail the build. For a single run, use
+`./gradlew generateGitProperties --continue-on-error`.
 
 ### Select properties
 
@@ -225,7 +236,16 @@ On [TeamCity](https://www.jetbrains.com/help/teamcity/predefined-build-parameter
 set the build parameter `env.TEAMCITY_BUILD_BRANCH` to `%teamcity.build.branch%`
 to expose the branch to Gradle. The plugin ignores the `<default>` placeholder.
 
-To override detection for a single run, pass the branch name to the task.
+To supply a branch from another CI system, use a Gradle provider. When the variable
+is missing or blank, automatic detection still applies.
+
+```kotlin
+gitProperties {
+    branchName.set(providers.environmentVariable("RELEASE_BRANCH"))
+}
+```
+
+For a single run, `--branch-name` takes precedence over `gitProperties.branchName`.
 
 ```bash
 ./gradlew generateGitProperties --branch-name="feature/login"

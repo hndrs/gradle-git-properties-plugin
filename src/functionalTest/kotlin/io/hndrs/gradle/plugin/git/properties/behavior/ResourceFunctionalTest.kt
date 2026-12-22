@@ -20,7 +20,7 @@ class ResourceFunctionalTest : StringSpec({
         withProject {
             configure("""
                 apply plugin: 'java'
-                generateGitProperties.output.set(layout.buildDirectory.file('custom/git.properties'))
+                gitProperties { output.set(layout.buildDirectory.file('custom/git.properties')) }
             """.trimIndent())
             val commit = initialCommit()
             val resources = resolve("src/main/resources").apply { mkdirs() }

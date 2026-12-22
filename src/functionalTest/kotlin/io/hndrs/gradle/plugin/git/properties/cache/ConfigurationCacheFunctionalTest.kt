@@ -47,7 +47,7 @@ class ConfigurationCacheFunctionalTest : StringSpec({
 
     "removing a provider override restores CI branch tracking" {
         withProject {
-            configure("tasks.named('$TASK') { branchName.set(providers.environmentVariable('BRANCH_OVERRIDE')) }")
+            configure("gitProperties { branchName.set(providers.environmentVariable('BRANCH_OVERRIDE')) }")
             initialCommit()
             val ci = mapOf("TRAVIS" to "true", "TRAVIS_BRANCH" to "one")
             runner(TASK, environment = ci, buildCache = false).build()
@@ -62,7 +62,7 @@ class ConfigurationCacheFunctionalTest : StringSpec({
     "custom paths survive a local branch switch at the same commit" {
         withProject {
             configure("""
-                tasks.named('$TASK') {
+                gitProperties {
                     dotGitDirectory.set(layout.projectDirectory.dir('checkout/.git'))
                     output.set(layout.buildDirectory.file('custom/git.properties'))
                 }

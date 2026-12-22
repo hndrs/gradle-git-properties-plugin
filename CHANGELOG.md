@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Configure `branchName`, `continueOnError` and `output` through the `gitProperties` extension.
 - Expose the tag and commit count from `git.commit.id.describe` as `git.closest.tag.name` and `git.closest.tag.commit.count`.
 - Select a Git repository with `gitProperties.dotGitDirectory` when the Gradle and Git roots differ.
 - Configure the length of `git.commit.id.abbrev` with `commitIdAbbrevLength` (default 7).
@@ -19,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Breaking change** — `GenerateGitPropertiesTask` is now internal. Move task settings to `gitProperties`.
 - Raised the minimum supported Gradle version to 8.14.9.
 
 ## [1.0.0]
