@@ -19,7 +19,7 @@
 Trace each build back to its Git commit. Generate `git.properties` for your application
 or use Git metadata directly in Gradle tasks.
 
-- [Choose which properties to publish](#select-git-properties) and [keep metadata off the test classpath](#package-metadata-only-in-the-jar).
+- [Choose which properties to publish](#select-git-properties) and [decide when to include them](#choose-when-to-include-git-metadata).
 - [Wire Git metadata directly into task inputs](#use-git-metadata-in-gradle-tasks) with lazy, typed providers.
 - [Find the closest tag](#git-tags) and count the commits since that release.
 - [Detect branches on 10 CI platforms](#branch-detection-on-ci), even with a detached HEAD.
@@ -78,7 +78,7 @@ Configure `gitProperties` in each project that needs Git metadata.
 | [`includeKeys`](#select-git-properties) | Empty set | Select the keys to generate. An empty set includes all keys. |
 | [`excludeKeys`](#select-git-properties) | Empty set | Omit these keys even if explicitly included. |
 | [`commitIdAbbrevLength`](#abbreviated-commit-id) | `7` | Set the length of `git.commit.id.abbrev` from 2 to 40. |
-| [`includeInResources`](#package-metadata-only-in-the-jar) | `true` | Let `processResources` copy the generated file. |
+| [`includeInResources`](#choose-when-to-include-git-metadata) | `true` | Let `processResources` copy the generated file. |
 
 ### Select Git properties
 
@@ -195,10 +195,26 @@ leaves the affected providers without a value.
 Providers use the extension's repository, branch and abbreviation settings.
 `includeKeys`, `excludeKeys` and overrides on the generation task only affect the file.
 
-### Package metadata only in the JAR
+### Choose when to include Git metadata
 
-If only the packaged application needs Git metadata, keep it off the main runtime
-and test classpaths. In a Java project, add the generated file directly to `jar`.
+By default, `processResources` puts `git.properties` on the main and test classpaths.
+
+#### Include metadata only in CI
+
+If your CI sets `CI=true`, use that flag to skip generation locally. Local tests can
+then reuse cached results when only Git metadata changes. In CI, both tests and
+packaged applications can read `git.properties`.
+
+```kotlin
+gitProperties {
+    includeInResources.set(providers.environmentVariable("CI").map { it.toBoolean() }.orElse(false))
+}
+```
+
+#### Include metadata only in the packaged application
+
+To keep Git metadata off the test classpath even in CI, add the file directly to
+the JAR. Running `test` alone skips generation.
 
 ```kotlin
 gitProperties {
@@ -210,8 +226,16 @@ tasks.jar {
 }
 ```
 
-Running `test` alone now skips Git generation. You can still run
-`generateGitProperties` directly or use its output in another task.
+For a Spring Boot executable JAR, replace `tasks.jar` with `tasks.bootJar` and put
+the file in `BOOT-INF/classes`. This works alongside `springBoot { buildInfo() }`.
+
+```kotlin
+tasks.bootJar {
+    from(tasks.named("generateGitProperties")) {
+        into("BOOT-INF/classes")
+    }
+}
+```
 
 ### Read the commit from code
 
