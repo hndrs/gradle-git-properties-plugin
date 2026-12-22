@@ -20,7 +20,7 @@ Trace each build back to its Git commit. Generate `git.properties` for your appl
 or use Git metadata directly in Gradle tasks.
 
 - [Choose which properties to publish](#select-git-properties) and [keep metadata off the test classpath](#package-metadata-only-in-the-jar).
-- [Use typed, lazy providers](#use-git-metadata-in-gradle-tasks) to put the commit ID in a JAR filename.
+- [Wire Git metadata directly into task inputs](#use-git-metadata-in-gradle-tasks) with lazy, typed providers.
 - [Find the closest tag](#tags-and-commit-descriptions) and count the commits since that release.
 - [Detect branches on 10 CI platforms](#branch-detection-on-ci), even with a detached HEAD.
 - [Reuse Gradle’s configuration and build caches](#gradle-caching) and build with Isolated Projects.
