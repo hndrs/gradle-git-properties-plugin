@@ -7,7 +7,7 @@ import org.eclipse.jgit.lib.Repository
 internal class GitBranchPropertiesProvider(
     private val git: Git,
     private val branchName: String?,
-    private val environment: Environment = System::getenv
+    private val ciBranchResolver: CiBranchResolver = CiBranchResolver()
 ) : GitPropertyProvider {
 
     var source: String? = null
@@ -21,7 +21,7 @@ internal class GitBranchPropertiesProvider(
 
     private fun resolve(): ResolvedBranch {
         branchName?.takeIf(String::isNotBlank)?.let { return ResolvedBranch(it, "gitProperties.branchName") }
-        CiBranchResolver().resolve(environment)?.let { return it }
+        ciBranchResolver.resolve()?.let { return it }
         val head = git.repository.fullBranch
         return if (ObjectId.isId(head)) ResolvedBranch(head, "Detached HEAD")
         else ResolvedBranch(Repository.shortenRefName(head), "Local Git branch")

@@ -1,7 +1,5 @@
 package io.hndrs.gradle.plugin.git.properties.data
 
-internal typealias Environment = (String) -> String?
-
 internal data class ResolvedBranch(val name: String, val source: String) {
     fun mapName(transform: (String) -> String) = copy(name = transform(name))
 }
