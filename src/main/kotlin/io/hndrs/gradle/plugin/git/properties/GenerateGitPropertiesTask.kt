@@ -30,7 +30,6 @@ abstract class GenerateGitPropertiesTask @Inject constructor(
     abstract val continueOnError: Property<Boolean>
 
     @get:Internal
-    @get:Option(option = "branch-name", description = "Override the detected branch name")
     abstract val branchName: Property<String>
 
     @get:Internal
