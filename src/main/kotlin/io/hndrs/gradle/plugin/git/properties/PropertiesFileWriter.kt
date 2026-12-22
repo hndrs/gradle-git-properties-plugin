@@ -11,7 +11,11 @@ class PropertiesFileWriter(private val properties: Map<String, Any?>) {
 
     internal fun render(): String = buildString {
         for ((key, value) in properties.toSortedMap()) {
-            val text = value?.toString() ?: continue
+            val text = when (value) {
+                null -> continue
+                is List<*> -> value.joinToString(",")
+                else -> value.toString()
+            }
             if (text.isNotBlank()) appendLine("$key=${text.escapePropertyValue()}")
         }
     }

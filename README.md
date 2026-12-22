@@ -20,6 +20,7 @@ Find the exact commit behind a running JVM application. The plugin generates
 `git.properties` from your checkout and packages it in your JAR.
 
 - [Choose which properties to publish](#select-git-properties), from a single commit ID to the full set of [available properties](#available-properties).
+- [Use Git metadata in Gradle tasks](#use-git-metadata-in-gradle-tasks) without generating a file.
 - [Identify the closest tag](#tags-and-commit-descriptions) and count the commits since that release.
 - [Detect the branch on CI](#branch-detection-on-ci), even when the checkout has a detached HEAD.
 - [Reuse Gradle’s caches](#gradle-caching) and [keep metadata off the test classpath](#package-metadata-only-in-the-jar).
@@ -149,6 +150,44 @@ abbreviation lengths still fail the build. For a single run, use
 `./gradlew generateGitProperties --continue-on-error`.
 
 ## Examples
+
+### Use Git metadata in Gradle tasks
+
+Give each JAR a filename such as `app-1.0-e2f8a7b.jar` without packaging `git.properties`.
+
+```kotlin
+gitProperties {
+    includeInResources.set(false)
+}
+
+tasks.jar {
+    archiveClassifier.set(gitProperties.metadata.commit.idAbbrev)
+}
+```
+
+Each value under `gitProperties.metadata` is a read-only Gradle `Provider`. Pass it directly
+to a task input so Gradle can resolve it lazily. Reading a value does not run
+`generateGitProperties` or require the Java plugin.
+
+| Path under `gitProperties.metadata` | Provided type |
+| --- | --- |
+| `branch`, `remote.originUrl` | `String` |
+| `commit.id`, `commit.idAbbrev`, `commit.idDescribe` | `String` |
+| `commit.message.short`, `commit.message.full` | `String` |
+| `commit.user.name`, `commit.user.email` | `String` |
+| `commit.time` | `java.time.Instant` |
+| `commit.signed` | `Boolean` |
+| `tags` | `List<String>` |
+| `closestTag.name` | `String` |
+| `closestTag.commitCount` | `Int` |
+| `build.host`, `build.user.name`, `build.user.email` | `String` |
+
+Use `gitProperties.metadata.closestTag.name.orElse("untagged")` to supply a fallback
+when no tag is reachable. With `continueOnError` enabled, a failed Git read also
+leaves the affected providers without a value.
+
+Providers use the extension's repository, branch and abbreviation settings.
+`includeKeys`, `excludeKeys` and overrides on the generation task only affect the file.
 
 ### Package metadata only in the JAR
 

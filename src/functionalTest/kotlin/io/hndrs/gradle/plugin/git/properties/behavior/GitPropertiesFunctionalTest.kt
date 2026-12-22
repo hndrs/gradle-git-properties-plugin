@@ -54,7 +54,7 @@ class GitPropertiesFunctionalTest : StringSpec({
             val result = runner(TASK, "--continue-on-error").build()
             assertSoftly(result) {
                 task(":$TASK")?.outcome shouldBe SUCCESS
-                output shouldContain "Skipping git.properties."
+                output shouldContain "Skipping Git metadata."
             }
             resolve(GENERATED).shouldNotExist()
         }

@@ -14,11 +14,12 @@ import org.gradle.api.provider.Property
 import org.gradle.api.provider.SetProperty
 import org.gradle.api.provider.ValueSource
 import org.gradle.api.provider.ValueSourceParameters
+import java.time.Instant
 
 private val supportedKeys = GitLogPropertiesProvider.supportedKeys + GitConfigPropertiesProvider.supportedKeys +
     GitBranchPropertiesProvider.GIT_BRANCH + BuildHostPropertiesProvider.GIT_BUILD_HOST
 
-internal abstract class GitPropertiesSource : ValueSource<String, GitPropertiesSource.Parameters> {
+internal abstract class GitPropertiesSource : ValueSource<Map<String, Any?>, GitPropertiesSource.Parameters> {
     interface Parameters : ValueSourceParameters {
         val directory: DirectoryProperty
         val branch: Property<String>
@@ -36,11 +37,11 @@ internal abstract class GitPropertiesSource : ValueSource<String, GitPropertiesS
         return included.ifEmpty { supportedKeys } - excluded
     }
 
-    override fun obtain(): String? {
+    override fun obtain(): Map<String, Any?>? {
         val length = parameters.commitIdAbbrevLength.get()
         require(length in 2..40) { "commitIdAbbrevLength must be between 2 and 40, got $length" }
         val keys = selectedKeys()
-        if (keys.isEmpty()) return ""
+        if (keys.isEmpty()) return emptyMap()
 
         val directory = parameters.directory.get().asFile
         // JGit follows a worktree or submodule's .git pointer when opened from its parent.
@@ -57,12 +58,15 @@ internal abstract class GitPropertiesSource : ValueSource<String, GitPropertiesS
                         add(BuildHostPropertiesProvider())
                     }
                 }
-                PropertiesFileWriter(GitPropertiesProviderChain(providers).get()).render()
+                // Gradle 9.0 cannot serialise Instant in a configuration cache value source.
+                GitPropertiesProviderChain(providers).get().mapValues { (_, value) ->
+                    if (value is Instant) value.toString() else value
+                }
             }
         } catch (failure: Exception) {
             val message = "Cannot read Git metadata at $directory. Check dotGitDirectory and ensure HEAD has a commit."
             if (!parameters.continueOnError.get()) throw GradleException(message, failure)
-            Logging.getLogger(javaClass).warn("$message Skipping git.properties.")
+            Logging.getLogger(javaClass).warn("$message Skipping Git metadata.")
             null
         }
     }
