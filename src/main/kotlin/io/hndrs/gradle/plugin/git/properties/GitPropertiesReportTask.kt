@@ -1,10 +1,5 @@
 package io.hndrs.gradle.plugin.git.properties
 
-import io.hndrs.gradle.plugin.git.properties.data.BuildHostPropertiesProvider
-import io.hndrs.gradle.plugin.git.properties.data.GitBranchPropertiesProvider
-import io.hndrs.gradle.plugin.git.properties.data.GitConfigPropertiesProvider
-import io.hndrs.gradle.plugin.git.properties.data.GitLogPropertiesProvider
-import io.hndrs.gradle.plugin.git.properties.data.ResolvedBranch
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.provider.Property
@@ -17,6 +12,8 @@ import org.gradle.work.DisableCachingByDefault
 internal abstract class GitPropertiesReportTask : DefaultTask() {
     @get:Internal abstract val dotGitDirectory: DirectoryProperty
     @get:Internal abstract val branchName: Property<String>
+    @get:Internal abstract val branchFromOption: Property<Boolean>
+    @get:Internal abstract val extensionBranch: Property<String>
     @get:Internal abstract val continueOnError: Property<Boolean>
     @get:Internal abstract val includeInResources: Property<Boolean>
     @get:Internal abstract val commitIdAbbrevLength: Property<Int>
@@ -29,11 +26,7 @@ internal abstract class GitPropertiesReportTask : DefaultTask() {
         val selected = selectedKeys(includeKeys.get(), excludeKeys.get())
         val configuredBranch = branchName.orNull
         val repository = readGit(dotGitDirectory.get().asFile, continueOnError.get()) { git ->
-            val branch = GitBranchPropertiesProvider(git, configuredBranch).resolve()
-            val values = GitLogPropertiesProvider(git, supportedKeys, length).get() +
-                GitConfigPropertiesProvider(git, supportedKeys).get() + BuildHostPropertiesProvider().get() +
-                (GitBranchPropertiesProvider.GIT_BRANCH to branch.name)
-            Snapshot(branch, values)
+            collectMetadata(git, supportedKeys, length, configuredBranch, partial = true)
         }
 
         logger.lifecycle(buildString {
@@ -43,10 +36,16 @@ internal abstract class GitPropertiesReportTask : DefaultTask() {
             if (repository == null) {
                 appendLine("  Unavailable")
             } else {
-                row("Branch", repository.branch.name)
-                row("Source", repository.branch.source)
-                row("Commit", repository.values["git.commit.id.abbrev"])
-                row("Closest tag", repository.values["git.closest.tag.name"] ?: "None")
+                val source = when {
+                    configuredBranch.isNullOrBlank() -> repository.branchSource ?: "[unavailable]"
+                    branchFromOption.getOrElse(false) -> "--branch-name"
+                    configuredBranch == extensionBranch.orNull -> "gitProperties.branchName"
+                    else -> "generateGitProperties.branchName"
+                }
+                row("Branch", repository.displayValue("git.branch"))
+                row("Source", source)
+                row("Commit", repository.displayValue("git.commit.id.abbrev"))
+                row("Closest tag", repository.displayValue("git.closest.tag.name", "None"))
                 repository.values["git.closest.tag.commit.count"]?.let { row("Commits since tag", it) }
             }
             appendLine()
@@ -66,11 +65,12 @@ internal abstract class GitPropertiesReportTask : DefaultTask() {
         }.trimEnd())
     }
 
-    private class Snapshot(val branch: ResolvedBranch, val values: Map<String, Any?>) {
-        fun displayValue(key: String): String = when (val value = values[key]) {
-            null -> "[missing]"
+    private fun GitSnapshot.displayValue(key: String, missing: String = "[missing]"): String {
+        if (key !in values) return "[unavailable]"
+        return when (val value = values[key]) {
+            null -> missing
             is List<*> -> value.joinToString(",")
-            else -> value.toString().ifBlank { "[missing]" }
+            else -> value.toString().ifBlank { missing }
         }
     }
 

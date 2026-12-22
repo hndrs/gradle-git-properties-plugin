@@ -344,9 +344,13 @@ Repository
   Commits since tag       26
 ```
 
-The report shows the extension settings and all 17 keys. It marks missing values
-with `[missing]` and shows values excluded from `git.properties` with `[excluded]`.
-The task leaves the file untouched.
+The report uses the settings of `generateGitProperties` without running it. If you
+request both tasks together, the report also reflects `--branch-name` and
+`--continue-on-error` passed to `generateGitProperties`.
+
+The report lists all 17 keys. It marks absent values with `[missing]` and keys outside
+your selection with `[excluded]`. If an individual lookup fails, the report marks
+the affected values with `[unavailable]` and still shows the rest.
 
 Before running this task in CI, check who can read the logs. The report prints
 commit messages, names, email addresses, the build hostname and the sanitised

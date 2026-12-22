@@ -36,18 +36,10 @@ internal abstract class GitPropertiesSource : ValueSource<Map<String, Any?>, Git
         if (keys.isEmpty()) return emptyMap()
 
         return readGit(parameters.directory.get().asFile, parameters.continueOnError.get()) { git ->
-            val providers = buildSet<GitPropertyProvider> {
-                if (GitBranchPropertiesProvider.GIT_BRANCH in keys) {
-                    add(GitBranchPropertiesProvider(git, parameters.branch.orNull))
-                }
-                add(GitConfigPropertiesProvider(git, keys))
-                add(GitLogPropertiesProvider(git, keys, length))
-                if (BuildHostPropertiesProvider.GIT_BUILD_HOST in keys) {
-                    add(BuildHostPropertiesProvider())
-                }
-            }
+            val branch = if (GitBranchPropertiesProvider.GIT_BRANCH in keys) parameters.branch.orNull else null
+            val metadata = collectMetadata(git, keys, length, branch)
             // Gradle 9.0 cannot serialise Instant in a configuration cache value source.
-            GitPropertiesProviderChain(providers).get().mapValues { (_, value) ->
+            metadata.values.mapValues { (_, value) ->
                 if (value is Instant) value.toString() else value
             }
         }
@@ -76,4 +68,26 @@ internal fun <T> readGit(directory: File, continueOnError: Boolean, read: (Git) 
         Logging.getLogger(GitPropertiesSource::class.java).warn("$message Skipping Git metadata.")
         null
     }
+}
+
+internal class GitSnapshot(val values: Map<String, Any?>, val branchSource: String?)
+
+internal fun collectMetadata(
+    git: Git,
+    keys: Set<String>,
+    length: Int,
+    branch: String?,
+    partial: Boolean = false
+): GitSnapshot {
+    val branchProvider = if (GitBranchPropertiesProvider.GIT_BRANCH in keys) {
+        GitBranchPropertiesProvider(git, branch)
+    } else null
+    val providers = buildSet<GitPropertyProvider> {
+        branchProvider?.let { add(it) }
+        add(GitConfigPropertiesProvider(git, keys, partial))
+        add(GitLogPropertiesProvider(git, keys, length, partial))
+        if (BuildHostPropertiesProvider.GIT_BUILD_HOST in keys) add(BuildHostPropertiesProvider())
+    }
+    val values = GitPropertiesProviderChain(providers, partial).get()
+    return GitSnapshot(values, branchProvider?.source)
 }

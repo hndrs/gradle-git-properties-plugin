@@ -10,9 +10,16 @@ internal class GitBranchPropertiesProvider(
     private val environment: Environment = System::getenv
 ) : GitPropertyProvider {
 
-    override fun get(): Map<String, Any?> = mapOf(GIT_BRANCH to resolve().name)
+    var source: String? = null
+        private set
 
-    fun resolve(): ResolvedBranch {
+    override fun get(): Map<String, Any?> {
+        val branch = resolve()
+        source = branch.source
+        return mapOf(GIT_BRANCH to branch.name)
+    }
+
+    private fun resolve(): ResolvedBranch {
         branchName?.takeIf(String::isNotBlank)?.let { return ResolvedBranch(it, "gitProperties.branchName") }
         CiBranchResolver().resolve(environment)?.let { return it }
         val head = git.repository.fullBranch

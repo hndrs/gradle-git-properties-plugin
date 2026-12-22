@@ -28,6 +28,7 @@ internal object GitHubActions : CiBranchStrategy {
 }
 
 internal object GitHubFallback : CiBranchStrategy by GitHubActions {
+    override val displayName = "Generic CI"
     override val indicators = setOf("CI")
 }
 

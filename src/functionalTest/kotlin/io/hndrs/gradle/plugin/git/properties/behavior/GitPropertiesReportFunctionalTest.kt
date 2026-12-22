@@ -65,8 +65,8 @@ class GitPropertiesReportFunctionalTest : StringSpec({
     "lists every generated key and leaves the original values in the file" {
         withProject {
             initialCommit()
-            git("tag", "v1")
-            git("tag", "stable")
+            git("tag", "--no-sign", "v1")
+            git("tag", "--no-sign", "stable")
             git("config", "user.name", "Private Builder")
             git("config", "user.email", "private@example.org")
             git("remote", "add", "origin", "https://user:secret@example.org/private-repository?token=hidden")
@@ -93,6 +93,69 @@ class GitPropertiesReportFunctionalTest : StringSpec({
             git("commit", "--allow-empty", "-m", "Résumé", "-m", "Details\u001b[0m")
             val output = runner("gitPropertiesReport").build().output
             output shouldContain "Résumé\\n\\nDetails\\u001b[0m"
+        }
+    }
+
+    "the command line wins even when the report is requested first" {
+        withProject {
+            initialCommit()
+            configure("gitProperties { branchName.set('configured') }")
+            val result = runner("gitPropertiesReport", TASK, "--branch-name=release").build()
+            properties()["git.branch"] shouldBe "release"
+            assertSoftly(result.output.replace(Regex(" +"), " ")) {
+                this shouldContain "Branch release"
+                this shouldContain "Source --branch-name"
+            }
+        }
+    }
+
+    "uses generation task settings without running generation" {
+        withProject {
+            val commit = initialCommit()
+            configure("""
+                tasks.named('generateGitProperties') {
+                    branchName.set('task-branch')
+                    includeKeys.set(['git.branch', 'git.commit.id.abbrev'])
+                    excludeKeys.add('git.branch')
+                    commitIdAbbrevLength.set(10)
+                }
+            """.trimIndent())
+            val result = runner("gitPropertiesReport").build()
+            result.task(":$TASK") shouldBe null
+            assertSoftly(result.output.replace(Regex(" +"), " ")) {
+                this shouldContain "Source generateGitProperties.branchName"
+                this shouldContain "git.branch task-branch [excluded]"
+                this shouldContain "Commit ${commit.name.take(10)}"
+                this shouldContain "Selected 1 of 17"
+            }
+        }
+    }
+
+    "a broken tag leaves independent values available in the report" {
+        withProject {
+            val commit = initialCommit()
+            resolve(".git/refs/tags/broken").writeText("1".repeat(40) + "\n")
+            configure("""
+                gitProperties {
+                    includeKeys.addAll('git.branch', 'git.commit.id')
+                }
+            """.trimIndent())
+            val result = runner(TASK, "gitPropertiesReport").build()
+            properties()["git.commit.id"] shouldBe commit.name
+            assertSoftly(result.output.replace(Regex(" +"), " ")) {
+                this shouldContain "git.branch main"
+                this shouldContain "git.commit.id ${commit.name}"
+                this shouldContain "git.tags [unavailable] [excluded]"
+            }
+        }
+    }
+
+    "generic CI fallback identifies the variable without claiming GitHub Actions" {
+        withProject {
+            initialCommit()
+            val ci = mapOf("CI" to "true", "GITHUB_REF_NAME" to "feature")
+            val output = runner("gitPropertiesReport", environment = ci).build().output
+            output shouldContain "Generic CI (GITHUB_REF_NAME)"
         }
     }
 
