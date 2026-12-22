@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Select a Git repository with `gitProperties.dotGitDirectory` when the Gradle and Git roots differ.
 - Configure the length of `git.commit.id.abbrev` with `commitIdAbbrevLength` (default 7).
 - Detect Git branches on AWS CodeBuild, Azure Pipelines, Bamboo, Bitbucket Pipelines, CircleCI, Jenkins and TeamCity.
 - List annotated and lightweight tags pointing to HEAD in `git.tags`.

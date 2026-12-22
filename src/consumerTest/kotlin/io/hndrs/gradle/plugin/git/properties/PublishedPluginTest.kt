@@ -64,6 +64,7 @@ class PublishedPluginTest : StringSpec({
 
                 build.appendText("\n" + """
                     gitProperties {
+                        dotGitDirectory.set(layout.projectDirectory.dir(".git"))
                         commitIdAbbrevLength.set(12)
                         includeKeys.addAll("git.branch", "git.commit.id", "git.commit.id.abbrev", "git.build.host")
                         excludeKeys.add("git.build.host")
