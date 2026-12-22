@@ -52,13 +52,7 @@ internal fun File.runner(
         .withProjectDir(this)
         .withEnvironment(System.getenv() - ci + environment)
         .withPluginClasspath()
-        .apply { System.getProperty("testGradleVersion")?.let { withGradleVersion(it) } }
-        .withArguments(
-            *tasks,
-            if (buildCache) "--build-cache" else "--no-build-cache",
-            "--configuration-cache", "--configuration-cache-problems=fail",
-            "-Dorg.gradle.unsafe.isolated-projects=true", "--stacktrace"
-        )
+        .withTestBuildArguments(*tasks, if (buildCache) "--build-cache" else "--no-build-cache")
 }
 
 internal fun File.properties(path: String = GENERATED): Properties =

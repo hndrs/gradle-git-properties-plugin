@@ -3,6 +3,7 @@ package io.hndrs.gradle.plugin.git.properties.behavior
 import io.hndrs.gradle.plugin.git.properties.GENERATED
 import io.hndrs.gradle.plugin.git.properties.TASK
 import io.hndrs.gradle.plugin.git.properties.command
+import io.hndrs.gradle.plugin.git.properties.configure
 import io.hndrs.gradle.plugin.git.properties.git
 import io.hndrs.gradle.plugin.git.properties.initialCommit
 import io.hndrs.gradle.plugin.git.properties.properties
@@ -18,6 +19,19 @@ import org.gradle.testkit.runner.TaskOutcome.FAILED
 import org.gradle.testkit.runner.TaskOutcome.SUCCESS
 
 class GitPropertiesFunctionalTest : StringSpec({
+    "help leaves the Git task unconfigured even when Java is applied" {
+        withProject {
+            configure("""
+                apply plugin: 'java'
+                tasks.named('$TASK') {
+                    throw new GradleException('Unexpected Git task configuration')
+                }
+            """.trimIndent())
+
+            runner("help").build().task(":$TASK") shouldBe null
+        }
+    }
+
     "generates properties from the current commit" {
         withProject {
             val commit = initialCommit()

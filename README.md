@@ -164,6 +164,19 @@ tasks.named<BootJar>("bootJar") {
 With this configuration, `test` skips Git generation. Running `bootJar` packages the current
 metadata at `BOOT-INF/classes/git.properties`. The plain JAR and `bootRun` omit it.
 
+### Isolated Projects and configuration cache
+
+The plugin supports [Isolated Projects](https://docs.gradle.org/current/userguide/isolated_projects.html)
+and the configuration cache. Apply the plugin in each subproject that needs Git metadata.
+Subprojects can share the root checkout while using different settings and output directories.
+
+On Gradle 9.7 or later, run `./gradlew processResources --isolated-projects --build-cache`.
+On earlier supported versions, replace `--isolated-projects` with
+`-Dorg.gradle.unsafe.isolated-projects=true`.
+
+Gradle can reuse the configuration after a commit. The plugin reads Git metadata when Gradle
+checks the task inputs, so the generated resource still reflects the current checkout.
+
 ### Build cache and runtime classpaths
 
 Gradle tracks the generated content, including the build host and Git configuration by default. A change to

@@ -100,8 +100,4 @@ private fun File.prepareConsumer(script: String): String {
 // Resolve the published marker and its dependencies without TestKit classpath injection.
 private fun File.consumerRunner(): GradleRunner = GradleRunner.create()
     .withProjectDir(this)
-    .apply { System.getProperty("testGradleVersion")?.let { withGradleVersion(it) } }
-    .withArguments(
-        "classes", "--configuration-cache", "--configuration-cache-problems=fail",
-        "-Dorg.gradle.unsafe.isolated-projects=true", "--stacktrace"
-    )
+    .withTestBuildArguments("classes")
