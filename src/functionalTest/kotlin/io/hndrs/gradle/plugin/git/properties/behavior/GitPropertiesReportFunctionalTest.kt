@@ -6,6 +6,7 @@ import io.hndrs.gradle.plugin.git.properties.commitChange
 import io.hndrs.gradle.plugin.git.properties.configure
 import io.hndrs.gradle.plugin.git.properties.git
 import io.hndrs.gradle.plugin.git.properties.initialCommit
+import io.hndrs.gradle.plugin.git.properties.properties
 import io.hndrs.gradle.plugin.git.properties.repository
 import io.hndrs.gradle.plugin.git.properties.runner
 import io.hndrs.gradle.plugin.git.properties.withProject
@@ -32,6 +33,8 @@ class GitPropertiesReportFunctionalTest : StringSpec({
                 git.tag().setName("v1").setAnnotated(false).call()
                 git.commitChange()
             }
+            git("config", "user.name", "Private Builder")
+            git("config", "user.email", "private@example.org")
             git("remote", "add", "origin", "https://example.org/private-repository")
             val result = runner("gitPropertiesReport").build()
             result.task(":$TASK") shouldBe null
@@ -45,10 +48,52 @@ class GitPropertiesReportFunctionalTest : StringSpec({
                 this shouldContain "Include in resources false"
                 this shouldContain "Abbreviation length 12"
                 this shouldContain "Selected 2 of 17"
-                this shouldContain "Selected keys git.branch, git.commit.id"
-                this shouldContain "Excluded git.build.host"
+                this shouldContain "git.commit.id ${commit.name}\n"
+                this shouldContain "git.branch main\n"
+                this shouldContain "git.closest.tag.name v1 [excluded]"
+                this shouldContain "git.tags [missing] [excluded]"
+                this shouldContain "git.build.host [redacted] [excluded]"
+                this shouldContain "git.build.user.name [redacted] [excluded]"
+                this shouldContain "git.build.user.email [redacted] [excluded]"
+                this shouldContain "git.commit.user.name [redacted] [excluded]"
+                this shouldContain "git.commit.user.email [redacted] [excluded]"
+                this shouldContain "git.commit.message.short [redacted] [excluded]"
+                this shouldContain "git.commit.message.full [redacted] [excluded]"
+                this shouldContain "git.remote.origin.url [redacted] [excluded]"
+                this shouldNotContain "Private Builder"
+                this shouldNotContain "private@example.org"
+                this shouldNotContain "Subject"
                 this shouldNotContain "private-repository"
                 this shouldNotContain "dev@example.org"
+            }
+        }
+    }
+
+    "lists every generated key and leaves the original values in the file" {
+        withProject {
+            initialCommit()
+            git("tag", "v1")
+            git("tag", "stable")
+            git("config", "user.name", "Private Builder")
+            git("config", "user.email", "private@example.org")
+            git("remote", "add", "origin", "https://example.org/private-repository")
+            runner(TASK).build()
+            val original = properties()
+            original.size shouldBe 17
+
+            val output = runner("gitPropertiesReport").build().output
+            val rows = output.lineSequence().map { it.trim() }.filter { it.startsWith("git.") }
+                .associate { it.substringBefore(' ') to it.substringAfter(' ').trim() }
+            assertSoftly {
+                rows.keys shouldBe original.stringPropertyNames()
+                rows["git.tags"] shouldBe "stable,v1"
+                rows["git.commit.id"] shouldBe original["git.commit.id"]
+                rows["git.commit.signed"] shouldBe "false"
+                rows["git.build.user.name"] shouldBe "[redacted]"
+                rows["git.remote.origin.url"] shouldBe "[redacted]"
+                output shouldNotContain "Private Builder"
+                output shouldNotContain "private-repository"
+                properties() shouldBe original
             }
         }
     }
@@ -65,6 +110,10 @@ class GitPropertiesReportFunctionalTest : StringSpec({
                 this shouldContain "Closest tag None"
                 this shouldNotContain "Commits since tag"
                 this shouldContain "Selected 17 of 17"
+                this shouldContain "git.remote.origin.url [missing]"
+                this shouldContain "git.commit.user.email [redacted]"
+                this shouldNotContain "dev@example.org"
+                this shouldNotContain "[excluded]"
             }
         }
     }
@@ -90,6 +139,7 @@ class GitPropertiesReportFunctionalTest : StringSpec({
             configure("gitProperties { continueOnError.set(true) }")
             val result = runner("gitPropertiesReport").build()
             result.output shouldContain "Unavailable"
+            result.output shouldContain "[unavailable]"
             file.readText() shouldBe "existing"
         }
     }

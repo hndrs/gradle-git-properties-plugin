@@ -1,7 +1,9 @@
 package io.hndrs.gradle.plugin.git.properties
 
 import io.hndrs.gradle.plugin.git.properties.data.GitBranchPropertiesProvider
+import io.hndrs.gradle.plugin.git.properties.data.GitConfigPropertiesProvider
 import io.hndrs.gradle.plugin.git.properties.data.GitLogPropertiesProvider
+import io.hndrs.gradle.plugin.git.properties.data.ResolvedBranch
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.provider.Property
@@ -23,28 +25,28 @@ internal abstract class GitPropertiesReportTask : DefaultTask() {
     @TaskAction
     fun report() {
         val length = validatedAbbrevLength(commitIdAbbrevLength.get())
-        val included = includeKeys.get()
-        val excluded = excludeKeys.get()
-        val selected = selectedKeys(included, excluded)
+        val selected = selectedKeys(includeKeys.get(), excludeKeys.get())
         val configuredBranch = branchName.orNull
         val repository = readGit(dotGitDirectory.get().asFile, continueOnError.get()) { git ->
             val branch = GitBranchPropertiesProvider(git, configuredBranch).resolve()
-            val keys = setOf("git.commit.id.abbrev", "git.closest.tag.name", "git.closest.tag.commit.count")
-            val commit = GitLogPropertiesProvider(git, keys, length).get()
-            buildString {
-                row("Branch", branch.name)
-                row("Source", branch.source)
-                row("Commit", commit["git.commit.id.abbrev"])
-                row("Closest tag", commit["git.closest.tag.name"] ?: "None")
-                commit["git.closest.tag.commit.count"]?.let { row("Commits since tag", it) }
-            }
+            val values = GitLogPropertiesProvider(git, supportedKeys, length).get() +
+                GitConfigPropertiesProvider(git, supportedKeys).get() + ("git.branch" to branch.name)
+            Snapshot(branch, values)
         }
 
         logger.lifecycle(buildString {
             appendLine("Git properties")
             appendLine()
             appendLine("Repository")
-            append(repository ?: "  Unavailable\n")
+            if (repository == null) {
+                appendLine("  Unavailable")
+            } else {
+                row("Branch", repository.branch.name)
+                row("Source", repository.branch.source)
+                row("Commit", repository.values["git.commit.id.abbrev"])
+                row("Closest tag", repository.values["git.closest.tag.name"] ?: "None")
+                repository.values["git.closest.tag.commit.count"]?.let { row("Commits since tag", it) }
+            }
             appendLine()
             appendLine("Configuration")
             row("Include in resources", includeInResources.get())
@@ -53,12 +55,32 @@ internal abstract class GitPropertiesReportTask : DefaultTask() {
             appendLine()
             appendLine("Properties")
             row("Selected", "${selected.size} of ${supportedKeys.size}")
-            if (included.isNotEmpty()) row("Selected keys", selected.sorted().joinToString().ifEmpty { "None" })
-            if (excluded.isNotEmpty()) row("Excluded", excluded.sorted().joinToString())
+            appendLine()
+            for (key in supportedKeys.sorted()) {
+                val value = repository?.displayValue(key) ?: "[unavailable]"
+                val status = if (key in selected) "" else " [excluded]"
+                row(key, value + status, width = 30)
+            }
         }.trimEnd())
     }
 
-    private fun StringBuilder.row(label: String, value: Any?) {
-        appendLine("  ${label.padEnd(24)}$value")
+    private class Snapshot(val branch: ResolvedBranch, val values: Map<String, Any?>) {
+        fun displayValue(key: String): String {
+            // Avoid resolving the build hostname just to mask it.
+            if (key == "git.build.host") return "[redacted]"
+            val value = values[key]
+            if (value == null || value is String && value.isBlank()) return "[missing]"
+            return when (key) {
+                "git.branch", "git.commit.id", "git.commit.id.abbrev", "git.commit.id.describe",
+                "git.commit.time", "git.commit.signed", "git.closest.tag.name", "git.closest.tag.commit.count" ->
+                    value.toString()
+                "git.tags" -> (value as List<*>).joinToString(",")
+                else -> "[redacted]"
+            }
+        }
+    }
+
+    private fun StringBuilder.row(label: String, value: Any?, width: Int = 24) {
+        appendLine("  ${label.padEnd(width)}$value")
     }
 }

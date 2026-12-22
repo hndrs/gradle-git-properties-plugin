@@ -344,10 +344,11 @@ Repository
   Commits since tag       26
 ```
 
-The report also shows the extension settings and how many keys are selected.
-The repository summary is independent of `includeKeys` and `excludeKeys`.
-The task leaves `git.properties` untouched and omits commit messages, user details,
-the remote URL and the build hostname.
+The report shows the extension settings and all 17 keys. It marks missing values
+with `[missing]` and keys outside your selection with `[excluded]`. Commit messages,
+user names, email addresses, the remote URL and the build hostname appear as
+`[redacted]` when present. These masks apply only to the report. The task leaves
+`git.properties` untouched.
 
 ## Gradle caching
 
