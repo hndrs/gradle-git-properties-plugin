@@ -22,6 +22,7 @@ internal abstract class GitPropertiesSource : ValueSource<String, GitPropertiesS
     interface Parameters : ValueSourceParameters {
         val directory: DirectoryProperty
         val branch: Property<String>
+        val commitIdAbbrevLength: Property<Int>
         val includeKeys: SetProperty<String>
         val excludeKeys: SetProperty<String>
         val continueOnError: Property<Boolean>
@@ -36,6 +37,8 @@ internal abstract class GitPropertiesSource : ValueSource<String, GitPropertiesS
     }
 
     override fun obtain(): String? {
+        val length = parameters.commitIdAbbrevLength.get()
+        require(length in 2..40) { "commitIdAbbrevLength must be between 2 and 40, got $length" }
         val keys = selectedKeys()
         if (keys.isEmpty()) return ""
 
@@ -49,7 +52,7 @@ internal abstract class GitPropertiesSource : ValueSource<String, GitPropertiesS
                         add(GitBranchPropertiesProvider(git, parameters.branch.orNull))
                     }
                     add(GitConfigPropertiesProvider(git, keys))
-                    add(GitLogPropertiesProvider(git, keys))
+                    add(GitLogPropertiesProvider(git, keys, length))
                     if (BuildHostPropertiesProvider.GIT_BUILD_HOST in keys) {
                         add(BuildHostPropertiesProvider())
                     }

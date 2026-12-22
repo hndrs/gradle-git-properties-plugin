@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Configure the length of `git.commit.id.abbrev` with `commitIdAbbrevLength` (default 7).
 - Detect Git branches on AWS CodeBuild, Azure Pipelines, Bamboo, Bitbucket Pipelines, CircleCI, Jenkins and TeamCity.
 - List annotated and lightweight tags pointing to HEAD in `git.tags`.
 - Generate `git.commit.id.describe` when an annotated or lightweight tag is reachable from HEAD.

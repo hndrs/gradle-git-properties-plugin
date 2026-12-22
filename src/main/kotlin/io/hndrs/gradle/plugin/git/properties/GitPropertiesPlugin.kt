@@ -10,9 +10,11 @@ class GitPropertiesPlugin : Plugin<Project> {
     override fun apply(target: Project) {
         val extension = target.extensions.create("gitProperties", GitPropertiesExtension::class.java)
         extension.includeInResources.convention(true)
+        extension.commitIdAbbrevLength.convention(DEFAULT_COMMIT_ID_ABBREV_LENGTH)
 
         val generate = target.tasks.register("generateGitProperties", GenerateGitPropertiesTask::class.java) {
             group = BasePlugin.BUILD_GROUP
+            commitIdAbbrevLength.convention(extension.commitIdAbbrevLength)
             includeKeys.convention(extension.includeKeys)
             excludeKeys.convention(extension.excludeKeys)
         }
