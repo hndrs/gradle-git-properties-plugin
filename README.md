@@ -16,8 +16,8 @@
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-Find the exact commit behind a running JVM application. The plugin generates
-`git.properties` from your checkout and packages it in your JAR.
+Trace your builds back to the exact Git commit. Generate `git.properties` or
+access Git metadata directly in your Gradle tasks.
 
 - [Choose which properties to publish](#select-git-properties), from a single commit ID to the full set of [available properties](#available-properties).
 - [Use Git metadata in Gradle tasks](#use-git-metadata-in-gradle-tasks).
@@ -199,22 +199,20 @@ tasks.jar {
 Running `test` alone now skips Git generation. You can still run
 `generateGitProperties` directly or use its output in another task.
 
-### Read the commit from Java
+### Read the commit from code
 
-Load the resource from the classpath so the same code works in a packaged JAR
-and when running from Gradle.
+To find the exact commit behind a running application, load `git.properties`
+from the classpath. This Kotlin example returns `"unknown"` if the resource
+or commit ID is missing.
 
-```java
-import java.io.IOException;
-import java.util.Properties;
+```kotlin
+import java.util.Properties
 
-class BuildInfo {
-    static String commit() throws IOException {
-        var git = new Properties();
-        try (var stream = BuildInfo.class.getResourceAsStream("/git.properties")) {
-            if (stream != null) git.load(stream);
-        }
-        return git.getProperty("git.commit.id.abbrev", "unknown");
+object BuildInfo {
+    fun commit(): String {
+        val git = Properties()
+        BuildInfo::class.java.getResourceAsStream("/git.properties")?.use { git.load(it) }
+        return git.getProperty("git.commit.id", "unknown")
     }
 }
 ```
