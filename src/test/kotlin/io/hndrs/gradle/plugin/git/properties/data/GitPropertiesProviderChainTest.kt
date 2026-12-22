@@ -19,6 +19,15 @@ class GitPropertiesProviderChainTest : StringSpec({
         )
     }
 
+    "a later provider can replace an earlier value with null" {
+        val chain = GitPropertiesProviderChain.of(
+            GitPropertyProvider { mapOf("branch" to "main", "count" to 0) },
+            GitPropertyProvider { mapOf("branch" to null) }
+        )
+
+        chain.get() shouldBe mapOf("branch" to null, "count" to 0)
+    }
+
     "renders the combined properties in key order" {
         val values = GitPropertiesProviderChain.of(
             GitPropertyProvider { mapOf("key3" to 3) },
