@@ -18,7 +18,7 @@ import java.nio.file.Files
 import javax.inject.Inject
 
 @CacheableTask
-internal abstract class GenerateGitPropertiesTask @Inject constructor(
+abstract class GenerateGitPropertiesTask @Inject constructor(
     providers: ProviderFactory
 ) : DefaultTask() {
 
