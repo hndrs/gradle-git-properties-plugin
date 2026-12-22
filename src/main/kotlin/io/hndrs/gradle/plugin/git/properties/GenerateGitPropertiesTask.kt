@@ -46,7 +46,7 @@ abstract class GenerateGitPropertiesTask @Inject constructor(
     abstract val output: RegularFileProperty
 
     init {
-        dotGitDirectory.fileValue(project.rootDir.resolve(".git"))
+        dotGitDirectory.convention(project.isolated.rootProject.projectDirectory.dir(".git"))
         output.convention(project.layout.buildDirectory.file("generated/resources/git/git.properties"))
         continueOnError.convention(false)
         commitIdAbbrevLength.convention(DEFAULT_COMMIT_ID_ABBREV_LENGTH)

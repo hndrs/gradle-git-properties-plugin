@@ -34,16 +34,27 @@ under Gradle's default configuration.
 If you previously ran `generateGitProperties` alone and read `build/resources/main/git.properties`,
 run `processResources` instead or read the task's `output` property.
 
-### Default configuration
+### Select the Git repository
 
-All projects use the Gradle root project's `.git` by default. A Git read failure fails the build.
-With `--continue-on-error`, the task removes any previous output and the build continues without it.
+By default, all subprojects use the Gradle root project's `.git`. The plugin does not search
+parent directories or automatically switch to a subproject's own repository.
 
-The plugin does not automatically detect nested Git repositories. If a subproject has its own
-`.git` directory, set `dotGitDirectory` explicitly in that subproject's build script to use its commit
-and branch. A `.git` file pointing to a linked worktree or submodule is supported.
+If your Gradle build starts one directory below the Git root, set the path explicitly
+in that build's `build.gradle.kts`.
 
-The following example overrides the repository and output paths in a subproject:
+```kotlin
+gitProperties {
+    dotGitDirectory.set(layout.projectDirectory.dir("../.git"))
+}
+```
+
+For a subproject with its own repository, use `layout.projectDirectory.dir(".git")` in the
+subproject's build script. A `.git` file pointing to a linked worktree or submodule also works.
+
+A Git read failure fails the build. With `--continue-on-error`, the task removes any previous
+output and the build continues without it.
+
+An explicit task setting takes precedence over the extension. You can also customize the output path.
 
 ```kotlin
 import io.hndrs.gradle.plugin.git.properties.GenerateGitPropertiesTask

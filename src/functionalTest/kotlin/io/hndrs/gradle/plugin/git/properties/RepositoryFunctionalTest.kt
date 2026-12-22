@@ -9,6 +9,48 @@ import java.io.File
 import java.util.zip.ZipFile
 
 class RepositoryFunctionalTest : StringSpec({
+    "an independent build uses a parent repository only when explicitly selected" {
+        withProject {
+            val parent = repository().use { it.commitChange() }
+            val app = resolve("app").apply { mkdirs() }
+            resolve("settings.gradle").copyTo(app.resolve("settings.gradle"))
+            app.configure()
+            app.runner(TASK).buildAndFail().output shouldContain "Cannot read Git metadata"
+
+            app.configure("gitProperties { dotGitDirectory.set(layout.projectDirectory.dir('../.git')) }")
+            app.runner(TASK).build()
+            app.properties()["git.commit.id"] shouldBe parent.name
+        }
+    }
+
+    "a provider can switch repositories when reusing the configuration and build caches" {
+        withProject {
+            val first = repository().use { it.commitChange() }
+            val second = resolve("other").repository().use {
+                it.commitChange()
+                it.commitChange()
+            }
+            configure("""
+                gitProperties {
+                    dotGitDirectory.set(layout.projectDirectory.dir(providers.environmentVariable('GIT_PATH')))
+                }
+            """.trimIndent())
+            val root = mapOf("GIT_PATH" to ".git")
+            runner(TASK, environment = root).build()
+            properties()["git.commit.id"] shouldBe first.name
+
+            val changed = runner(TASK, environment = mapOf("GIT_PATH" to "other/.git")).build()
+            changed.output shouldContain "Configuration cache entry reused"
+            changed.task(":$TASK")?.outcome shouldBe SUCCESS
+            properties()["git.commit.id"] shouldBe second.name
+
+            val restored = runner(TASK, environment = root).build()
+            restored.output shouldContain "Configuration cache entry reused"
+            restored.task(":$TASK")?.outcome shouldBe FROM_CACHE
+            properties()["git.commit.id"] shouldBe first.name
+        }
+    }
+
     "a missing checkout fails by default and recovers after a skipped generation" {
         withProject {
             runner(TASK).buildAndFail().output shouldContain "Cannot read Git metadata"
@@ -75,7 +117,10 @@ class RepositoryFunctionalTest : StringSpec({
             repository().use { it.commitChange() }
             git("worktree", "add", "-b", "feature", other.absolutePath)
             other.git("commit", "--allow-empty", "-m", "worktree")
-            configure("generateGitProperties.dotGitDirectory.set(layout.projectDirectory.dir('other/.git'))")
+            configure("""
+                generateGitProperties.dotGitDirectory.set(layout.projectDirectory.dir('other/.git'))
+                gitProperties { dotGitDirectory.set(layout.projectDirectory.dir('.git')) }
+            """.trimIndent())
             runner(TASK).build()
             properties()["git.branch"] shouldBe "feature"
             properties()["git.commit.id"] shouldBe other.git("rev-parse", "HEAD")
@@ -88,7 +133,7 @@ class RepositoryFunctionalTest : StringSpec({
             val commit = source.repository().use { it.commitChange() }
             repository().use { it.commitChange() }
             git("-c", "protocol.file.allow=always", "submodule", "add", source.absolutePath, "module")
-            configure("generateGitProperties.dotGitDirectory.set(layout.projectDirectory.dir('module/.git'))")
+            configure("gitProperties { dotGitDirectory.set(layout.projectDirectory.dir('module/.git')) }")
             runner(TASK).build()
             properties()["git.commit.id"] shouldBe commit.name
         }
