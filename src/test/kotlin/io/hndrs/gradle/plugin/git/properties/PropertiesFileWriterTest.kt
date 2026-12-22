@@ -3,86 +3,44 @@ package io.hndrs.gradle.plugin.git.properties
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.engine.spec.tempfile
 import io.kotest.matchers.shouldBe
-import java.io.File
 import java.util.Properties
 
 class PropertiesFileWriterTest : StringSpec({
+    "writes one property per line with a final newline" {
+        val file = tempfile()
+        val writer = PropertiesFileWriter(mapOf("key1" to "value1", "key2" to "value2"))
 
-    "writes properties to file" {
-        val tempFile = File.createTempFile("git", "properties")
+        writer.writeTo(file)
 
-        PropertiesFileWriter(
-            mapOf(
-                "key1" to "value1",
-                "key2" to "value2",
-                "key3" to "value3",
-                "key4" to "value4"
-            )
-        ).writeTo(tempFile)
-
-        tempFile.readText() shouldBe """
-                                        key1=value1
-                                        key2=value2
-                                        key3=value3
-                                        key4=value4
-                                        
-                                    """.trimIndent()
-
-        tempFile.delete()
+        file.readText() shouldBe "key1=value1\nkey2=value2\n"
     }
 
-    "escapes multi line values" {
-        val tempFile = File.createTempFile("git", "properties")
+    "escapes embedded newlines without splitting a property" {
+        val writer = PropertiesFileWriter(mapOf("key1" to "MultiLine\nValue", "key2" to "value2"))
 
-        PropertiesFileWriter(
-            mapOf(
-                "key1" to """
-                    MultiLine
-                    Value
-                """.trimIndent(),
-                "key2" to "value2",
-            )
-        ).writeTo(tempFile)
-
-        tempFile.readText() shouldBe """
-                                        key1=MultiLine\nValue
-                                        key2=value2
-                                        
-                                    """.trimIndent()
-
-        tempFile.delete()
+        writer.render() shouldBe "key1=MultiLine\\nValue\nkey2=value2\n"
     }
 
     "round trips commit text through Java Properties without creating extra keys" {
         val file = tempfile()
         val message = "  Grüße 🚀\tC:\\temp\\u1234\r\nsubject\rnext=value\u000cend\\"
-        PropertiesFileWriter(mapOf("git.commit.message.full" to message, "git.branch" to "main")).writeTo(file)
+        val values = mapOf("git.commit.message.full" to message, "git.branch" to "main")
+
+        PropertiesFileWriter(values).writeTo(file)
 
         val loaded = file.inputStream().use { Properties().apply { load(it) } }
-        loaded.stringPropertyNames() shouldBe setOf("git.commit.message.full", "git.branch")
-        loaded.getProperty("git.commit.message.full") shouldBe message
+        loaded.toMap() shouldBe values
     }
 
-    "sorts properties by key (asc)" {
-        val tempFile = File.createTempFile("git", "properties")
+    "renders properties in ascending key order" {
+        val writer = PropertiesFileWriter(mapOf("key.c" to "C", "key.a" to "A", "key.b" to "B"))
 
-        PropertiesFileWriter(
-            mapOf(
-                "key.a" to "valueA",
-                "key.c" to "valueC",
-                "key.f" to "valueF",
-                "key.b" to "valueB",
-            )
-        ).writeTo(tempFile)
+        writer.render() shouldBe "key.a=A\nkey.b=B\nkey.c=C\n"
+    }
 
-        tempFile.readText() shouldBe """
-                                        key.a=valueA
-                                        key.b=valueB
-                                        key.c=valueC
-                                        key.f=valueF
-                                        
-                                    """.trimIndent()
+    "omits null and blank values while retaining zero and false" {
+        val writer = PropertiesFileWriter(mapOf("missing" to null, "blank" to "  ", "count" to 0, "signed" to false))
 
-        tempFile.delete()
+        writer.render() shouldBe "count=0\nsigned=false\n"
     }
 })

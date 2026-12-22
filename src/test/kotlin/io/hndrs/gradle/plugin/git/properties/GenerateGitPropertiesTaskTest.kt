@@ -3,7 +3,7 @@ package io.hndrs.gradle.plugin.git.properties
 import io.hndrs.gradle.plugin.git.properties.data.BuildHostPropertiesProvider
 import io.kotest.assertions.assertSoftly
 import io.kotest.assertions.throwables.shouldThrow
-import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.mockk.every
 import io.mockk.mockk
@@ -13,21 +13,22 @@ import io.mockk.verify
 import org.eclipse.jgit.api.Git
 import org.eclipse.jgit.lib.PersonIdent
 import org.gradle.api.GradleException
-import org.gradle.kotlin.dsl.withType
 import org.gradle.testfixtures.ProjectBuilder
 import org.junit.jupiter.api.Test
 
-class GenerateGitPropertiesPluginTest {
+class GenerateGitPropertiesTaskTest {
 
-    val project = ProjectBuilder.builder().build().also {
+    private val project = ProjectBuilder.builder().build().also {
         it.plugins.apply(GitPropertiesPlugin::class.java)
     }
 
+    private val task = project.tasks.named("generateGitProperties", GenerateGitPropertiesTask::class.java).get()
+
     @Test
-    fun `generate properties task is configured`() {
-        assertSoftly(project.tasks.withType<GenerateGitPropertiesTask>().first()) {
-            this.dotGitDirectory.asFile.orNull shouldNotBe null
-            this.output.asFile.orNull shouldNotBe null
+    fun `the task defaults to the root checkout and generated resources directory`() {
+        assertSoftly(task) {
+            dotGitDirectory.get().asFile shouldBe project.projectDir.resolve(".git")
+            output.get().asFile shouldBe project.projectDir.resolve("build/generated/resources/git/git.properties")
         }
     }
 
@@ -42,7 +43,6 @@ class GenerateGitPropertiesPluginTest {
     @Test
     fun `excluding the build host skips hostname lookup`() {
         createRepository()
-        val task = project.tasks.withType<GenerateGitPropertiesTask>().first()
         task.excludeKeys.add("git.build.host")
         mockkConstructor(BuildHostPropertiesProvider::class) {
             every { anyConstructed<BuildHostPropertiesProvider>().get() } throws java.net.UnknownHostException()
@@ -56,15 +56,14 @@ class GenerateGitPropertiesPluginTest {
         mockkConstructor(BuildHostPropertiesProvider::class) {
             for (host in listOf("runner-one", "runner-two")) {
                 every { anyConstructed<BuildHostPropertiesProvider>().get() } returns mapOf("git.build.host" to host)
-                val task = project.tasks.register(host, GenerateGitPropertiesTask::class.java).get()
-                task.inputs.properties.getValue("contents").toString() shouldContain "git.build.host=$host"
+                val hostTask = project.tasks.register(host, GenerateGitPropertiesTask::class.java).get()
+                hostTask.inputs.properties.getValue("contents").toString() shouldContain "git.build.host=$host"
             }
         }
     }
 
     @Test
     fun `closes the repository when reading Git metadata fails`() {
-        val task = project.tasks.withType<GenerateGitPropertiesTask>().first()
         val directory = task.dotGitDirectory.get().asFile
         val git = mockk<Git>(relaxUnitFun = true)
         every { git.repository } throws IllegalStateException("Cannot read repository")
