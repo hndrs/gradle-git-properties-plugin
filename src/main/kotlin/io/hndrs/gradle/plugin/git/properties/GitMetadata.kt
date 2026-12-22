@@ -20,16 +20,18 @@ class GitMetadata internal constructor(providers: ProviderFactory, extension: Gi
     val commit: Commit
 
     init {
+        val descriptionKeys = setOf("git.commit.id.describe", "git.closest.tag.name", "git.closest.tag.commit.count")
+
         // Share reads within a group without making a commit ID lookup walk tag history or resolve the host.
         fun read(keys: Set<String>): Values = providers.of(GitPropertiesSource::class.java) {
             parameters.directory.set(extension.dotGitDirectory)
             parameters.continueOnError.set(extension.continueOnError)
             parameters.includeKeys.set(keys)
             parameters.commitIdAbbrevLength.set(extension.commitIdAbbrevLength)
+            if (keys == descriptionKeys) parameters.tagMatch.set(extension.tagMatch)
             if (GIT_BRANCH in keys) parameters.branch.set(extension.branchName)
         }
 
-        val descriptionKeys = setOf("git.commit.id.describe", "git.closest.tag.name", "git.closest.tag.commit.count")
         val description = read(descriptionKeys)
         val config = read(GitConfigPropertiesProvider.supportedKeys)
         val commitKeys = GitLogPropertiesProvider.supportedKeys - descriptionKeys - "git.tags"

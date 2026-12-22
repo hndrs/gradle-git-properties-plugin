@@ -37,6 +37,9 @@ abstract class GenerateGitPropertiesTask @Inject constructor(
     abstract val commitIdAbbrevLength: Property<Int>
 
     @get:Internal
+    abstract val tagMatch: SetProperty<String>
+
+    @get:Internal
     abstract val includeKeys: SetProperty<String>
 
     @get:Internal
@@ -52,6 +55,7 @@ abstract class GenerateGitPropertiesTask @Inject constructor(
         parameters.directory.set(dotGitDirectory)
         parameters.branch.set(branchName)
         parameters.commitIdAbbrevLength.set(commitIdAbbrevLength)
+        parameters.tagMatch.set(tagMatch)
         parameters.includeKeys.set(includeKeys)
         parameters.excludeKeys.set(excludeKeys)
         parameters.continueOnError.set(continueOnError)

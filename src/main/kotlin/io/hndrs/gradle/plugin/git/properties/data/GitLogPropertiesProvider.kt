@@ -9,7 +9,8 @@ import java.time.Instant
 class GitLogPropertiesProvider internal constructor(
     private val git: Git,
     private val keys: Set<String>,
-    private val abbrevLength: Int = DEFAULT_COMMIT_ID_ABBREV_LENGTH
+    private val abbrevLength: Int = DEFAULT_COMMIT_ID_ABBREV_LENGTH,
+    private val tagMatch: Set<String> = emptySet()
 ) : GitPropertyProvider {
 
     constructor(git: Git) : this(git, supportedKeys)
@@ -18,7 +19,7 @@ class GitLogPropertiesProvider internal constructor(
         val selected = fields.filterKeys { it in keys }
         if (selected.isEmpty()) return emptyMap()
         val commit = git.log().setMaxCount(1).call().firstOrNull() ?: return emptyMap()
-        val metadata = CommitMetadata(git, commit, abbrevLength)
+        val metadata = CommitMetadata(git, commit, abbrevLength, tagMatch)
         return selected.mapValues { (_, read) -> metadata.read() }
     }
 
@@ -44,7 +45,8 @@ class GitLogPropertiesProvider internal constructor(
 private class CommitMetadata(
     private val git: Git,
     val commit: RevCommit,
-    val abbrevLength: Int
+    val abbrevLength: Int,
+    tagMatch: Set<String>
 ) {
     private val tags by lazy(LazyThreadSafetyMode.NONE) {
         git.repository.refDatabase.getRefsByPrefix(Constants.R_TAGS)
@@ -53,7 +55,9 @@ private class CommitMetadata(
     val description by lazy(LazyThreadSafetyMode.NONE) {
         // Avoid walking the entire history when the checkout has no tags.
         if (tags.isEmpty()) return@lazy null
-        git.describe().setTarget(commit).setTags(true).setLong(true).call()?.let(::TagDescription)
+        val command = git.describe().setTarget(commit).setTags(true).setLong(true)
+        if (tagMatch.isNotEmpty()) command.setMatch(*tagMatch.toTypedArray())
+        command.call()?.let(::TagDescription)
     }
 
     fun tagNames(): List<String>? = tags.asSequence()

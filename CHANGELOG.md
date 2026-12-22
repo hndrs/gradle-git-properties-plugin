@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Filter the commit description and closest tag by release pattern with `gitProperties.tagMatch`.
 - Use typed Gradle providers such as `gitProperties.metadata.commit.id` in other tasks.
 - Configure `branchName`, `continueOnError` and `output` through the `gitProperties` extension.
 - Set `gitProperties.includeInResources` to `false` to keep `git.properties` out of Java resources while retaining manual generation.

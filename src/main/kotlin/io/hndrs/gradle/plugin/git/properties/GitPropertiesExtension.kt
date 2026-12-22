@@ -28,6 +28,9 @@ abstract class GitPropertiesExtension @Inject constructor(providers: ProviderFac
     /** Number of characters in git.commit.id.abbrev, from 2 to 40. Defaults to 7. */
     abstract val commitIdAbbrevLength: Property<Int>
 
+    /** Tag name globs for describe and closest tag values. Empty accepts all tags. */
+    abstract val tagMatch: SetProperty<String>
+
     /** Include git.properties in the main resources by default. Manual generation is always available. */
     abstract val includeInResources: Property<Boolean>
 

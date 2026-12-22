@@ -65,6 +65,7 @@ the plugin includes all [available properties](#available-properties) in the mai
 | [`includeKeys`](#select-git-properties) | Empty set | Select the keys to generate. An empty set includes all keys. |
 | [`excludeKeys`](#select-git-properties) | Empty set | Omit these keys even if explicitly included. |
 | [`commitIdAbbrevLength`](#abbreviated-commit-id) | `7` | Set the length of `git.commit.id.abbrev` from 2 to 40. |
+| [`tagMatch`](#filter-release-tags) | Empty set | Limit the commit description and closest tag to matching releases. |
 | [`includeInResources`](#package-metadata-only-in-the-jar) | `true` | Let `processResources` copy the generated file. |
 
 ### Select Git properties
@@ -180,7 +181,7 @@ Use `gitProperties.metadata.closestTag.name.orElse("untagged")` to supply a fall
 when no tag is reachable. With `continueOnError` enabled, a failed Git read also
 leaves the affected providers without a value.
 
-Providers use the extension's repository, branch and abbreviation settings.
+Providers use the extension's repository, branch, abbreviation and tag matching settings.
 `includeKeys`, `excludeKeys` and overrides on the generation task only affect the file.
 
 ### Package metadata only in the JAR
@@ -280,6 +281,24 @@ gitProperties {
     excludeKeys.addAll("git.tags", "git.commit.id.describe", "git.closest.tag.name", "git.closest.tag.commit.count")
 }
 ```
+
+### Filter release tags
+
+If several applications share a repository, select the tags for each application
+in its own build script. For example, the API project can ignore newer web releases.
+
+```kotlin
+gitProperties {
+    tagMatch.add("api/*")
+}
+```
+
+JGit considers reachable tags matching any of the supplied glob patterns. Use tag names
+such as `api/v1.0` without the `refs/tags/` prefix. An empty set accepts all tags.
+
+If no reachable tag matches, the plugin omits the commit description, closest tag name
+and commit count. Their providers have no value. `git.tags` and `metadata.tags` still
+list every tag pointing to HEAD.
 
 ## Branch detection on CI
 

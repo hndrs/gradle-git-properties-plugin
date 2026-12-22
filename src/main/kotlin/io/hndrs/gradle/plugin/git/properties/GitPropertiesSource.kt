@@ -7,6 +7,8 @@ import io.hndrs.gradle.plugin.git.properties.data.GitLogPropertiesProvider
 import io.hndrs.gradle.plugin.git.properties.data.GitPropertiesProviderChain
 import io.hndrs.gradle.plugin.git.properties.data.GitPropertyProvider
 import org.eclipse.jgit.api.Git
+import org.eclipse.jgit.errors.InvalidPatternException
+import org.eclipse.jgit.fnmatch.FileNameMatcher
 import org.gradle.api.GradleException
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.logging.Logging
@@ -24,6 +26,7 @@ internal abstract class GitPropertiesSource : ValueSource<Map<String, Any?>, Git
         val directory: DirectoryProperty
         val branch: Property<String>
         val commitIdAbbrevLength: Property<Int>
+        val tagMatch: SetProperty<String>
         val includeKeys: SetProperty<String>
         val excludeKeys: SetProperty<String>
         val continueOnError: Property<Boolean>
@@ -43,6 +46,14 @@ internal abstract class GitPropertiesSource : ValueSource<Map<String, Any?>, Git
         val keys = selectedKeys()
         if (keys.isEmpty()) return emptyMap()
 
+        // Validate even in shallow checkouts where describe may never run.
+        val tagMatch = parameters.tagMatch.get()
+        try {
+            tagMatch.forEach { FileNameMatcher(it, null) }
+        } catch (failure: InvalidPatternException) {
+            throw GradleException("Invalid tagMatch pattern: ${failure.pattern}", failure)
+        }
+
         val directory = parameters.directory.get().asFile
         // JGit follows a worktree or submodule's .git pointer when opened from its parent.
         val location = if (directory.name == ".git" && directory.isFile) directory.parentFile else directory
@@ -53,7 +64,7 @@ internal abstract class GitPropertiesSource : ValueSource<Map<String, Any?>, Git
                         add(GitBranchPropertiesProvider(git, parameters.branch.orNull))
                     }
                     add(GitConfigPropertiesProvider(git, keys))
-                    add(GitLogPropertiesProvider(git, keys, length))
+                    add(GitLogPropertiesProvider(git, keys, length, tagMatch))
                     if (BuildHostPropertiesProvider.GIT_BUILD_HOST in keys) {
                         add(BuildHostPropertiesProvider())
                     }

@@ -17,8 +17,59 @@ import io.kotest.assertions.assertSoftly
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.maps.shouldNotContainKey
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 
 class GitDescribeFunctionalTest : StringSpec({
+    "tagMatch skips unrelated releases on HEAD without filtering git.tags" {
+        withProject {
+            initialCommit()
+            git("tag", "--no-sign", "-a", "api/v1", "-m", "API")
+            git("commit", "--allow-empty", "-m", "Next")
+            git("tag", "--no-sign", "web/v2")
+            configure("gitProperties { tagMatch.addAll('legacy-*', 'api/*') }")
+            runner(TASK).build()
+
+            assertSoftly(properties()) {
+                this[DESCRIBE] shouldBe git("describe", "--tags", "--match", "api/*", "HEAD")
+                this[CLOSEST_TAG] shouldBe "api/v1"
+                this[COMMIT_COUNT] shouldBe "1"
+                this[TAGS] shouldBe "web/v2"
+            }
+
+            git("tag", "--no-sign", "legacy-2")
+            runner(TASK).build()
+            assertSoftly(properties()) {
+                this[DESCRIBE] shouldBe "legacy-2"
+                this[CLOSEST_TAG] shouldBe "legacy-2"
+                this[COMMIT_COUNT] shouldBe "0"
+                this[TAGS] shouldBe "legacy-2,web/v2"
+            }
+        }
+    }
+
+    "no matching tag omits the description and closest tag fields" {
+        withProject {
+            initialCommit()
+            git("tag", "--no-sign", "web/v1")
+            configure("gitProperties { tagMatch.add('api/*') }")
+            runner(TASK).build()
+            assertSoftly(properties()) {
+                this shouldNotContainKey DESCRIBE
+                this shouldNotContainKey CLOSEST_TAG
+                this shouldNotContainKey COMMIT_COUNT
+                this[TAGS] shouldBe "web/v1"
+            }
+        }
+    }
+
+    "continueOnError does not hide an invalid tag pattern" {
+        withProject {
+            initialCommit()
+            configure("gitProperties { tagMatch.add('v['); continueOnError.set(true) }")
+            runner(TASK).buildAndFail().output shouldContain "Invalid tagMatch pattern: v["
+        }
+    }
+
     "git describe --tags uses a closer lightweight tag and ignores local edits" {
         withProject {
             configure("gitProperties { includeKeys.add('$DESCRIBE') }")

@@ -22,6 +22,7 @@ class GitPropertiesPlugin : Plugin<Project> {
             branchName.set(extension.branchName)
             continueOnError.set(extension.continueOnError)
             commitIdAbbrevLength.set(extension.commitIdAbbrevLength)
+            tagMatch.set(extension.tagMatch)
             includeKeys.set(extension.includeKeys)
             excludeKeys.set(extension.excludeKeys)
         }

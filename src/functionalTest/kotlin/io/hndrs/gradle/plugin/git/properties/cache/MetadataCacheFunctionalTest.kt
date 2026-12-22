@@ -1,10 +1,12 @@
 package io.hndrs.gradle.plugin.git.properties.cache
 
+import io.hndrs.gradle.plugin.git.properties.CLOSEST_TAG
 import io.hndrs.gradle.plugin.git.properties.GENERATED
 import io.hndrs.gradle.plugin.git.properties.TASK
 import io.hndrs.gradle.plugin.git.properties.configure
 import io.hndrs.gradle.plugin.git.properties.git
 import io.hndrs.gradle.plugin.git.properties.initialCommit
+import io.hndrs.gradle.plugin.git.properties.properties
 import io.hndrs.gradle.plugin.git.properties.runner
 import io.hndrs.gradle.plugin.git.properties.withProject
 import io.kotest.assertions.assertSoftly
@@ -111,6 +113,50 @@ class MetadataCacheFunctionalTest : StringSpec({
                 output shouldNotContain "Configuration cache entry reused"
                 task(":$TASK")?.outcome shouldBe UP_TO_DATE
             }
+        }
+    }
+
+    "tag patterns invalidate the file and closest tag consumer only when the selected tag changes" {
+        withProject {
+            initialCommit()
+            git("tag", "--no-sign", "api/v1")
+            git("tag", "--no-sign", "web/v2")
+            configure("""
+                gitProperties {
+                    tagMatch.add(providers.environmentVariable('RELEASE_PATTERN'))
+                    includeKeys.add('$CLOSEST_TAG')
+                }
+                $writeValueTask
+                tasks.register('releaseTag', WriteValue) {
+                    value.set(gitProperties.metadata.closestTag.name.orElse('untagged'))
+                    destination.set(layout.buildDirectory.file('releaseTag'))
+                }
+            """.trimIndent())
+            fun build(pattern: String) =
+                runner(TASK, "releaseTag", environment = mapOf("RELEASE_PATTERN" to pattern)).build()
+
+            val tag = resolve("build/releaseTag")
+            build("api/*")
+            tag.readText() shouldBe "api/v1"
+            properties()[CLOSEST_TAG] shouldBe "api/v1"
+
+            assertSoftly(build("api/v*")) {
+                assertConfigurationCacheReused(UP_TO_DATE)
+                task(":releaseTag")?.outcome shouldBe UP_TO_DATE
+            }
+            assertSoftly(build("web/*")) {
+                assertConfigurationCacheReused(SUCCESS)
+                task(":releaseTag")?.outcome shouldBe SUCCESS
+            }
+            tag.readText() shouldBe "web/v2"
+            properties()[CLOSEST_TAG] shouldBe "web/v2"
+
+            assertSoftly(build("api/*")) {
+                assertConfigurationCacheReused(FROM_CACHE)
+                task(":releaseTag")?.outcome shouldBe FROM_CACHE
+            }
+            tag.readText() shouldBe "api/v1"
+            properties()[CLOSEST_TAG] shouldBe "api/v1"
         }
     }
 
