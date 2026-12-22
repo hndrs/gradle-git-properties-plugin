@@ -1,5 +1,6 @@
 package io.hndrs.gradle.plugin.git.properties
 
+import io.kotest.assertions.assertSoftly
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -83,6 +84,32 @@ class GitDescribeFunctionalTest : StringSpec({
             restored.output shouldContain "Configuration cache entry reused"
             restored.task(":$TASK")?.outcome shouldBe FROM_CACHE
             properties()[TAGS] shouldBe "release/v1"
+        }
+    }
+
+    "adding a second tag keeps the task up to date when only git.tags is excluded" {
+        withProject {
+            configure("gitProperties { excludeKeys.add('$TAGS') }")
+            repository().use { it.commitChange() }
+            git("tag", "--no-sign", "-a", "release/v1", "-m", "Release")
+            runner(TASK).build()
+
+            git("tag", "--no-sign", "stable")
+            val added = runner(TASK).build()
+
+            assertSoftly(added) {
+                output shouldContain "Configuration cache entry reused"
+                task(":$TASK")?.outcome shouldBe UP_TO_DATE
+            }
+            assertSoftly(properties()) {
+                this[TAGS] shouldBe null
+                this[DESCRIBE] shouldBe "release/v1"
+                this[CLOSEST_TAG] shouldBe "release/v1"
+                this[COMMIT_COUNT] shouldBe "0"
+            }
+
+            resolve("build").deleteRecursively()
+            runner(TASK).build().task(":$TASK")?.outcome shouldBe FROM_CACHE
         }
     }
 
