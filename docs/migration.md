@@ -38,7 +38,6 @@ tasks.register<Copy>("collectGitProperties") {
 
 The [`gitProperties` extension](../README.md#configuration) now exposes all settings.
 You can move existing task settings into this block and remove the task class import.
-`GenerateGitPropertiesTask` remains public for typed integrations.
 
 ```kotlin
 gitProperties {
@@ -51,6 +50,11 @@ gitProperties {
 
 Keep only the overrides you need. The `generateGitProperties` task and its
 `--branch-name` and `--continue-on-error` options remain available.
+
+`GenerateGitPropertiesTask` remains public for typed integrations. If you register
+another instance, set its `dotGitDirectory` and give it a separate `output` file.
+It defaults to a seven-character commit ID prefix and fails on Git read errors.
+Only the built-in task inherits settings from the extension.
 
 By default, each subproject reads
 `.git` from the Gradle root and writes to its own build directory. If the Git root
