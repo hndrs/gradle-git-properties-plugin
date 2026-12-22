@@ -1,11 +1,18 @@
-package io.hndrs.gradle.plugin.git.properties.common
+package io.hndrs.gradle.plugin.git.properties
 
-fun String.escapeLF(): String {
-    return this.replace("\n", "\\n")
+internal fun renderProperties(properties: Map<String, Any?>): String = buildString {
+    for ((key, value) in properties.toSortedMap()) {
+        val text = when (value) {
+            null -> continue
+            is List<*> -> value.joinToString(",")
+            else -> value.toString()
+        }
+        if (text.isNotBlank()) appendLine("$key=${text.escapePropertyValue()}")
+    }
 }
 
 // Properties.load(InputStream) reads ISO-8859-1. Escape each non-ASCII UTF-16 code unit.
-internal fun String.escapePropertyValue(): String = buildString {
+private fun String.escapePropertyValue(): String = buildString {
     this@escapePropertyValue.forEachIndexed { index, char ->
         when (char) {
             '\\' -> append("\\\\")

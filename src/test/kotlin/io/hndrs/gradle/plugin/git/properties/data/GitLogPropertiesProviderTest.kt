@@ -63,7 +63,7 @@ class GitLogPropertiesProviderTest : StringSpec({
             )
         }
 
-        GitLogPropertiesProvider(git).get() shouldBe mapOf(
+        GitLogPropertiesProvider(git, GitLogPropertiesProvider.supportedKeys).get() shouldBe mapOf(
             "git.commit.id" to commitId,
             "git.commit.id.describe" to null,
             "git.closest.tag.name" to null,

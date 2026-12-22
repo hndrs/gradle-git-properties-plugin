@@ -6,13 +6,11 @@ import org.eclipse.jgit.lib.Constants
 import org.eclipse.jgit.revwalk.RevCommit
 import java.time.Instant
 
-class GitLogPropertiesProvider internal constructor(
+internal class GitLogPropertiesProvider(
     private val git: Git,
     private val keys: Set<String>,
     private val abbrevLength: Int = DEFAULT_COMMIT_ID_ABBREV_LENGTH
 ) : GitPropertyProvider {
-
-    constructor(git: Git) : this(git, supportedKeys)
 
     override fun get(): Map<String, Any?> {
         val selected = fields.filterKeys { it in keys }
@@ -37,7 +35,7 @@ class GitLogPropertiesProvider internal constructor(
             "git.commit.user.email" to { commit.authorIdent.emailAddress },
             "git.commit.user.name" to { commit.authorIdent.name },
         )
-        internal val supportedKeys = fields.keys
+        val supportedKeys = fields.keys
     }
 }
 
