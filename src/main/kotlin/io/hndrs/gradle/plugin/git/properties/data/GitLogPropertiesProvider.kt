@@ -26,7 +26,9 @@ class GitLogPropertiesProvider internal constructor(
         private val fields = mapOf<String, CommitMetadata.() -> Any?>(
             "git.commit.id" to { commit.name },
             "git.commit.id.abbrev" to { commit.name.take(abbrevLength) },
-            "git.commit.id.describe" to { describe() },
+            "git.commit.id.describe" to { description?.displayName },
+            "git.closest.tag.name" to { description?.tag },
+            "git.closest.tag.commit.count" to { description?.commitCount },
             "git.tags" to { tagNames() },
             "git.commit.signed" to { commit.rawGpgSignature != null },
             "git.commit.message.full" to { commit.fullMessage.removeSuffix("\n").removeSuffix("\r") },
@@ -48,10 +50,10 @@ private class CommitMetadata(
         git.repository.refDatabase.getRefsByPrefix(Constants.R_TAGS)
     }
 
-    fun describe(): String? {
+    val description by lazy(LazyThreadSafetyMode.NONE) {
         // Avoid walking the entire history when the checkout has no tags.
-        if (tags.isEmpty()) return null
-        return git.describe().setTarget(commit).setTags(true).call()
+        if (tags.isEmpty()) return@lazy null
+        git.describe().setTarget(commit).setTags(true).setLong(true).call()?.let(::TagDescription)
     }
 
     fun tagNames(): String? = tags.asSequence()
@@ -61,4 +63,12 @@ private class CommitMetadata(
         .sorted()
         .joinToString(",")
         .ifEmpty { null }
+}
+
+private class TagDescription(longDescription: String) {
+    // JGit appends -<count>-g<hash> even on exact matches. The tag itself may contain hyphens.
+    private val tagAndCount = longDescription.substringBeforeLast("-g")
+    val tag = tagAndCount.substringBeforeLast('-')
+    val commitCount = tagAndCount.substringAfterLast('-').toInt()
+    val displayName = if (commitCount == 0) tag else longDescription
 }

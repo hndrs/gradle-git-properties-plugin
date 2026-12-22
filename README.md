@@ -108,19 +108,36 @@ The prefix has a fixed length and may match more than one commit. This setting l
 
 ### Tags and commit descriptions
 
-Both properties use annotated and lightweight tags available in the local checkout.
+These properties use annotated and lightweight tags available in the local checkout.
 
 - `git.tags` lists all tags pointing to HEAD in alphabetical order, separated by commas.
   The plugin omits it when HEAD has no tags.
 - `git.commit.id.describe` uses one reachable tag, like `git describe --tags HEAD`.
-  A commit tagged `v1.0.0` produces `v1.0.0`. Three commits later the value might be
-  `v1.0.0-3-ge2f8a7b`. The plugin omits it when no tag is reachable, which can happen
-  in shallow CI checkouts. Uncommitted changes do not affect the description.
+  Uncommitted changes do not affect the description.
+- `git.closest.tag.name` gives the tag JGit selected for that description.
+- `git.closest.tag.commit.count` counts commits reachable from HEAD but outside the
+  tag's history, like `git rev-list <tag>..HEAD --count`.
 
+To find the closest tag, JGit considers only tags on HEAD or its ancestors. It follows parent links
+from HEAD. For example, if `v1.0.0-rc1` is three commits behind HEAD and `v1.0.0` is
+one commit ahead, JGit selects `v1.0.0-rc1` and reports a count of `3`.
+
+| `git.commit.id.describe` | `git.closest.tag.name` | `git.closest.tag.commit.count` |
+| --- | --- | --- |
+| `v1.0.0-rc1` | `v1.0.0-rc1` | `0` |
+| `v1.0.0-rc1-3-ge2f8a7b` | `v1.0.0-rc1` | `3` |
+
+The plugin omits all three fields when no tag is reachable, which can happen in shallow CI checkouts.
 Adding, moving or removing a tag can change the output even when the commit stays the same.
 For consistent results, finish fetching or updating tags before running the build.
-To skip tag lookups, add `excludeKeys.addAll("git.tags", "git.commit.id.describe")`
-to the `gitProperties` block.
+
+To skip tag lookups, exclude all four properties.
+
+```kotlin
+gitProperties {
+    excludeKeys.addAll("git.tags", "git.commit.id.describe", "git.closest.tag.name", "git.closest.tag.commit.count")
+}
+```
 
 ### Include Git metadata only in a Spring Boot JAR
 
@@ -208,6 +225,8 @@ git.branch=main
 git.build.host=localHost
 git.build.user.email=john.smith@gradlemail.com
 git.build.user.name=John Smith
+git.closest.tag.commit.count=0
+git.closest.tag.name=release/v1
 git.commit.id=e2f8a7bb72036e7a7a03ba243ca0414914cdfa82
 git.commit.id.abbrev=e2f8a7b
 git.commit.id.describe=release/v1
