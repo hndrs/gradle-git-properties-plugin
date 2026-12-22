@@ -39,12 +39,7 @@ jobs:
         run: |
           ./gradlew processResources --build-cache --configuration-cache
           grep -Fx "git.commit.id=$(git rev-parse HEAD)" build/resources/main/git.properties
-          # Read escaped Unicode branch names as Java properties.
-          jshell - <<'EOF' | grep -Fx -- "$EXPECTED_BRANCH"
-          var git = new Properties();
-          git.load(Files.newInputStream(Path.of("build/resources/main/git.properties")));
-          System.out.println(git.getProperty("git.branch"));
-          EOF
+          grep -Fx "git.branch=$EXPECTED_BRANCH" build/resources/main/git.properties
 
       - name: Analyze with SonarQube
         env:
