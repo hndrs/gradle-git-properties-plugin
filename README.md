@@ -96,9 +96,7 @@ gitProperties {
 Use exact property names. An empty `includeKeys` selects all properties. Exclusions take
 precedence, and excluding every selected key produces an empty file. Unknown keys fail the build.
 
-Changes to excluded values leave the task's cache key unchanged. For consistent output across
-checkouts of the same commit, select stable values such as `git.commit.id`. The branch, remote
-URL and available tags can vary between checkouts.
+For advice on which values to include in CI, see [Choosing cache-friendly inputs](#choosing-cache-friendly-inputs).
 
 ### Abbreviated commit ID
 
@@ -330,6 +328,35 @@ For a single run, `--branch-name` takes precedence over `gitProperties.branchNam
 ```
 
 ## Gradle caching
+
+### Choosing cache-friendly inputs
+
+Two CI runners can build the same commit and produce different `git.properties` files.
+For better build cache reuse, [select only the properties you need](#select-git-properties).
+The commit ID stays the same across checkouts, but other values can vary.
+
+| Property | What can change at the same commit |
+| --- | --- |
+| `git.build.host` | The CI runner's hostname |
+| `git.build.user.name`, `git.build.user.email` | The runner's Git configuration |
+| `git.branch` | The branch checked out or reported by CI |
+| `git.remote.origin.url` | The URL used to clone the repository |
+| `git.tags` | The tags pointing to the commit in the local checkout |
+
+For example, if you exclude `git.build.host`, a hostname change alone leaves the
+`generateGitProperties` cache key unchanged. A task that uses `gitProperties.metadata.build.host`
+as an input still tracks the hostname.
+
+Pass providers directly to task inputs so Gradle can resolve them lazily.
+
+```kotlin
+tasks.jar {
+    archiveClassifier.set(gitProperties.metadata.commit.idAbbrev)
+}
+```
+
+Calling `.get()` during configuration makes the value a configuration input.
+When it changes, Gradle may need to configure the build again.
 
 ### Isolated Projects and configuration cache
 
