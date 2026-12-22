@@ -45,6 +45,11 @@ abstract class GenerateGitPropertiesTask @Inject constructor(
     @get:OutputFile
     abstract val output: RegularFileProperty
 
+    init {
+        commitIdAbbrevLength.convention(DEFAULT_COMMIT_ID_ABBREV_LENGTH)
+        continueOnError.convention(false)
+    }
+
     // Snapshot the contents once, including Git configuration outside .git and the build host.
     @get:Input
     @get:Optional
