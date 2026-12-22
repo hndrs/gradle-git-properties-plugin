@@ -3,7 +3,7 @@ package io.hndrs.gradle.plugin.git.properties.data
 internal class CiBranchResolver(
     private val strategies: List<CiBranchStrategy> = defaultStrategies
 ) {
-    fun resolve(getEnv: Environment): String? {
+    fun resolve(getEnv: Environment): ResolvedBranch? {
         fun env(name: String) = getEnv(name)?.takeIf(String::isNotBlank)
         fun enabled(name: String): Boolean {
             val value = env(name) ?: return false
@@ -12,7 +12,9 @@ internal class CiBranchResolver(
 
         return strategies.firstNotNullOfOrNull { strategy ->
             if (strategy.indicators.none(::enabled)) return@firstNotNullOfOrNull null
-            strategy.resolve(::env)?.takeIf(String::isNotBlank)
+            strategy.resolve { variable ->
+                env(variable)?.let { ResolvedBranch(it, "${strategy.displayName} ($variable)") }
+            }?.takeIf { it.name.isNotBlank() }
         }
     }
 

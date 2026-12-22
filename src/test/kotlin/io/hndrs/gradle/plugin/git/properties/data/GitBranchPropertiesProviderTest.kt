@@ -9,7 +9,7 @@ import org.eclipse.jgit.api.Git
 class GitBranchPropertiesProviderTest : StringSpec({
 
     val git = mockk<Git> {
-        every { repository.branch } returns "git-main"
+        every { repository.fullBranch } returns "refs/heads/git-main"
     }
 
     "uses the explicit branch when the checkout has a different name" {

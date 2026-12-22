@@ -22,6 +22,28 @@ import java.io.File
 import java.util.zip.ZipFile
 
 class ConfigurationCacheFunctionalTest : StringSpec({
+    "the report refreshes the branch source and commit when reusing the configuration cache" {
+        withProject {
+            repository().use { git ->
+                git.commitChange()
+                val github = mapOf("GITHUB_ACTIONS" to "true", "GITHUB_HEAD_REF" to "feature/login")
+                runner("gitPropertiesReport", environment = github, buildCache = false).build().output shouldContain
+                    "GitHub Actions (GITHUB_HEAD_REF)"
+
+                val next = git.commitChange()
+                val azure = mapOf("TF_BUILD" to "True", "BUILD_SOURCEBRANCH" to "refs/heads/feature/login")
+                val result = runner("gitPropertiesReport", environment = azure, buildCache = false).build()
+                assertSoftly(result.output) {
+                    this shouldContain "Configuration cache entry reused"
+                    this shouldContain "Azure Pipelines (BUILD_SOURCEBRANCH)"
+                    this shouldContain "feature/login"
+                    this shouldContain next.name.take(7)
+                }
+                resolve(GENERATED).shouldNotExist()
+            }
+        }
+    }
+
     "CI branch changes refresh the file without reconfiguring the build" {
         withProject {
             initialCommit()

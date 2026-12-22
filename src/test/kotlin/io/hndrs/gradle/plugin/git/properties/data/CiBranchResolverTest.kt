@@ -11,8 +11,10 @@ class CiBranchResolverTest : StringSpec({
     )
 
     "the first enabled strategy with a branch wins in the supplied order" {
-        CiBranchResolver().resolve(environment::get) shouldBe "gitlab"
-        CiBranchResolver(listOf(GitHubActions, GitLab)).resolve(environment::get) shouldBe "github"
+        CiBranchResolver().resolve(environment::get) shouldBe
+            ResolvedBranch("gitlab", "GitLab CI (CI_COMMIT_REF_NAME)")
+        CiBranchResolver(listOf(GitHubActions, GitLab)).resolve(environment::get) shouldBe
+            ResolvedBranch("github", "GitHub Actions (GITHUB_REF_NAME)")
     }
 
     "an empty strategy list disables detection" {
@@ -24,13 +26,13 @@ class CiBranchResolverTest : StringSpec({
         val changed = environment + ("CI_COMMIT_REF_NAME" to " ")
 
         assertSoftly(resolver) {
-            resolve(environment::get) shouldBe "gitlab"
-            resolve(changed::get) shouldBe "github"
+            resolve(environment::get) shouldBe ResolvedBranch("gitlab", "GitLab CI (CI_COMMIT_REF_NAME)")
+            resolve(changed::get) shouldBe ResolvedBranch("github", "GitHub Actions (GITHUB_REF_NAME)")
         }
     }
 
     fun resolve(vararg variables: Pair<String, String>): String? =
-        CiBranchResolver().resolve(mapOf(*variables)::get)
+        CiBranchResolver().resolve(mapOf(*variables)::get)?.name
 
     "generic CI uses the GitHub pull request head ref" {
         resolve("CI" to "true", "GITHUB_HEAD_REF" to "head-ref-main") shouldBe "head-ref-main"

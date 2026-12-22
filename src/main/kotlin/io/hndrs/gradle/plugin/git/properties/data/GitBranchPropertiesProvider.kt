@@ -1,6 +1,8 @@
 package io.hndrs.gradle.plugin.git.properties.data
 
 import org.eclipse.jgit.api.Git
+import org.eclipse.jgit.lib.ObjectId
+import org.eclipse.jgit.lib.Repository
 
 internal class GitBranchPropertiesProvider(
     private val git: Git,
@@ -8,11 +10,14 @@ internal class GitBranchPropertiesProvider(
     private val environment: Environment = System::getenv
 ) : GitPropertyProvider {
 
-    override fun get(): Map<String, Any?> {
-        val branch = branchName?.takeIf(String::isNotBlank)
-            ?: CiBranchResolver().resolve(environment)
-            ?: git.repository.branch
-        return mapOf(GIT_BRANCH to branch)
+    override fun get(): Map<String, Any?> = mapOf(GIT_BRANCH to resolve().name)
+
+    fun resolve(): ResolvedBranch {
+        branchName?.takeIf(String::isNotBlank)?.let { return ResolvedBranch(it, "gitProperties.branchName") }
+        CiBranchResolver().resolve(environment)?.let { return it }
+        val head = git.repository.fullBranch
+        return if (ObjectId.isId(head)) ResolvedBranch(head, "Detached HEAD")
+        else ResolvedBranch(Repository.shortenRefName(head), "Local Git branch")
     }
 
     companion object {

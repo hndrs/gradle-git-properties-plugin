@@ -330,6 +330,25 @@ For a single run, `--branch-name` takes precedence over `gitProperties.branchNam
 ./gradlew generateGitProperties --branch-name="feature/login"
 ```
 
+## Inspect Git metadata
+
+Run `./gradlew gitPropertiesReport` to see which branch the plugin detected and why.
+For example, a GitHub Actions pull request might show the following output.
+
+```text
+Repository
+  Branch                  feature/login
+  Source                  GitHub Actions (GITHUB_HEAD_REF)
+  Commit                  b8e34c8
+  Closest tag             v1.0.0
+  Commits since tag       26
+```
+
+The report also shows the extension settings and how many keys are selected.
+The repository summary is independent of `includeKeys` and `excludeKeys`.
+The task leaves `git.properties` untouched and omits commit messages, user details,
+the remote URL and the build hostname.
+
 ## Gradle caching
 
 ### Choosing cache-friendly inputs

@@ -25,6 +25,17 @@ class GitPropertiesPlugin : Plugin<Project> {
             includeKeys.set(extension.includeKeys)
             excludeKeys.set(extension.excludeKeys)
         }
+        target.tasks.register("gitPropertiesReport", GitPropertiesReportTask::class.java) {
+            group = "help"
+            description = "Displays Git metadata, branch detection and property selection."
+            dotGitDirectory.set(extension.dotGitDirectory)
+            branchName.set(extension.branchName)
+            continueOnError.set(extension.continueOnError)
+            includeInResources.set(extension.includeInResources)
+            commitIdAbbrevLength.set(extension.commitIdAbbrevLength)
+            includeKeys.set(extension.includeKeys)
+            excludeKeys.set(extension.excludeKeys)
+        }
         target.plugins.withType(JavaPlugin::class.java) {
             val output = generate.flatMap { it.output }
             val include = extension.includeInResources
