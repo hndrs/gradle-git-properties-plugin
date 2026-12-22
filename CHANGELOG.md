@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [Unreleased] (2.0.0)
 
 ### Added
 
@@ -20,7 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Raised the minimum supported Gradle version to 8.14.9.
+- **Breaking change** — Gradle 8.14.9 or later is required.
+- **Breaking change** — `generateGitProperties` now writes to `build/generated/resources/git/git.properties`.
+  Run `processResources` to populate `build/resources/main/git.properties` in Java projects.
+  See the [migration guide](docs/migration.md).
 
 ## [1.0.0]
 

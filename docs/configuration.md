@@ -1,6 +1,6 @@
 # Configuration
 
-These examples use the upcoming release and Kotlin DSL. Configure the plugin in
+These examples use version 2.0.0 and Kotlin DSL. Configure the plugin in
 each project that needs Git metadata. The defaults generate every available property
 and include the file in the main Java resources.
 

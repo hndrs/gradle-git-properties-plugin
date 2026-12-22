@@ -1,7 +1,9 @@
-# Migrating from 1.0.0
+# Migrating from 1.0.0 to 2.0.0
 
-This guide covers the upcoming release. The plugin ID remains `io.hndrs.git-properties`.
-Use Gradle 8.14.9 or later and run Gradle on Java 17 or later.
+Version 2.0.0 raises the minimum Gradle version to 8.14.9 and changes the default
+output path of `generateGitProperties`. Upgrade the Gradle wrapper first and run
+Gradle on Java 17 or later. Keep the plugin ID `io.hndrs.git-properties` and
+change its version to `2.0.0`.
 
 ## Check how you read the file
 

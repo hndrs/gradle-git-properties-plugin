@@ -20,38 +20,38 @@ This Gradle plugin packages a `git.properties` resource with your JVM applicatio
 Read it at startup or include the commit ID in a diagnostic report to find the
 source code behind a running deployment.
 
-> [Version 1.0.0](https://github.com/hndrs/gradle-git-properties-plugin/tree/v1.0.0) is available now.
-> The configuration examples and compatibility details cover the upcoming release. [Try it locally](#try-the-sample) or
-> [review the migration guide](docs/migration.md).
+> **2.0.0 is unreleased.** [Try the sample](#try-the-sample) to use it locally.
+> For the published version, see the [1.0.0 README](https://github.com/hndrs/gradle-git-properties-plugin/blob/v1.0.0/README.md).
+> Upgrading an existing build? See the [migration guide](docs/migration.md).
 
 ## Quick start
 
-For the published version, add the plugin to your application's `build.gradle.kts`.
+Add the plugin to your application's `build.gradle.kts`.
 
 ```kotlin
 plugins {
     java
-    id("io.hndrs.git-properties") version "1.0.0"
+    id("io.hndrs.git-properties") version "2.0.0"
 }
 ```
 
-From a Git checkout with at least one commit, run the generator and inspect the file.
+From a Git checkout with at least one commit, process the resources and inspect the file.
 
 ```bash
-./gradlew generateGitProperties
+./gradlew processResources
 cat build/resources/main/git.properties
 ```
 
-In the upcoming release, the generator writes to `build/generated/resources/git/git.properties`.
-Run `./gradlew processResources` to copy it to `build/resources/main/git.properties`.
-With the Java plugin, `classes` and `jar` include this step automatically.
+`generateGitProperties` writes to `build/generated/resources/git/git.properties`.
+With the Java plugin, `processResources` copies the file to `build/resources/main/git.properties`.
+Running `classes` or `jar` includes both steps automatically.
 
 ## Examples
 
 ### Choose what goes into the JAR
 
-For a deployment report, you might need only the branch and commit ID. With the
-upcoming release, add this block to `build.gradle.kts`.
+For a deployment report, you might need only the branch and commit ID. Add
+this block to `build.gradle.kts`.
 
 ```kotlin
 gitProperties {
@@ -98,7 +98,7 @@ class BuildInfo {
 
 ## Compatibility
 
-| Upcoming release | Support |
+| Version 2.0.0 | Support |
 | --- | --- |
 | Gradle | 8.14.9 or later |
 | Java | 17 or later to run Gradle |
@@ -115,7 +115,7 @@ and [how to run the tests](src/TESTING.md).
 
 | Symptom | What to check |
 | --- | --- |
-| Gradle cannot find `gitProperties` | The extension is new in the upcoming release. See the [1.0.0 instructions](https://github.com/hndrs/gradle-git-properties-plugin/blob/v1.0.0/README.md) for task configuration. |
+| Gradle cannot find `gitProperties` | The extension requires version 2.0.0 or later. See the [1.0.0 instructions](https://github.com/hndrs/gradle-git-properties-plugin/blob/v1.0.0/README.md) for task configuration. |
 | Git metadata cannot be read | Check that the repository has a commit and the [Git directory](docs/configuration.md#select-the-git-repository) points to the right checkout. |
 | `processResources` reports a duplicate | Remove any extra copy of `git.properties` from `src/main/resources` or custom copy tasks. |
 | The closest tag is missing | Fetch the tag and enough history to reach it from HEAD. A shallow clone may lack either. |
@@ -123,8 +123,8 @@ and [how to run the tests](src/TESTING.md).
 ## Try the sample
 
 The [example project](example/build.gradle.kts) loads the plugin directly from this
-repository. From the repository root, run the following commands to try the upcoming
-release without publishing it.
+repository. From the repository root, run the following commands to try 2.0.0
+without publishing it.
 
 ```bash
 cd example
