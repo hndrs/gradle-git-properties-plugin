@@ -1,38 +1,109 @@
-[![Maven metadata URL](https://img.shields.io/maven-metadata/v?color=green&label=GRADLE%20PLUGIN&metadataUrl=https%3A%2F%2Fplugins.gradle.org%2Fm2%2Fio%2Fhndrs%2Fgit-properties%2Fio.hndrs.git-properties.gradle.plugin%2Fmaven-metadata.xml&style=for-the-badge)](https://plugins.gradle.org/plugin/io.hndrs.git-properties)
-[![Coverage](https://img.shields.io/sonar/coverage/hndrs_gradle-git-properties-plugin?server=https%3A%2F%2Fsonarcloud.io&style=for-the-badge)](https://sonarcloud.io/dashboard?id=hndrs_gradle-git-properties-plugin)
-[![Supported Java Version](https://img.shields.io/badge/Supported%20Java%20Version-17%2B-informational?style=for-the-badge)]()
-[![Sponsor](https://img.shields.io/static/v1?logo=GitHub&label=Sponsor&message=%E2%9D%A4&color=ff69b4&style=for-the-badge)](https://github.com/sponsors/marvinschramm)
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/git-properties-dark.svg">
+    <img src="docs/git-properties-light.svg" width="220" alt="Gradle Git Properties">
+  </picture>
+</p>
 
-# Gradle Git Properties
+<p align="center"><strong>Git metadata for your Gradle builds.</strong></p>
 
-This is a simple gradle plugin that can generate git properties via a `generateGitProperties` task.
-If you ask yourself "Why? there is already plugins out there that do this.". You are right!
+<p align="center">
+  <a href="https://plugins.gradle.org/plugin/io.hndrs.git-properties">Plugin Portal</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#configuration">Configuration</a> ·
+  <a href="#examples">Examples</a> ·
+  <a href="docs/migration.md">Migration</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
 
-I built this plugin to support Gradle's [configuration cache](https://docs.gradle.org/current/userguide/configuration_cache.html).
-If you don`t need this functionality, you might choose a more mature plugin.
+Find the exact commit behind a running JVM application. The plugin generates
+`git.properties` from your checkout and packages it in your JAR.
 
-### Using the Plugin
+- [Choose which properties to publish](#select-git-properties), from a single commit ID to the full set of [available properties](#available-properties).
+- [Identify the closest tag](#tags-and-commit-descriptions) and count the commits since that release.
+- [Detect the branch on CI](#branch-detection-on-ci), even when the checkout has a detached HEAD.
+- [Reuse Gradle’s caches](#gradle-caching) and [keep metadata off the test classpath](#package-metadata-only-in-the-jar).
 
-The next release requires **Gradle 8.14.9 or later** and **Java 17 or later**.
+> **2.0.0 is unreleased.** [Try the sample](#try-the-sample) to use it locally.
+> For the published version, see the [1.0.0 README](https://github.com/hndrs/gradle-git-properties-plugin/blob/v1.0.0/README.md).
+> Upgrading an existing build? See the [migration guide](docs/migration.md).
 
-Add the following dependency to your plugin block
+## Quick start
+
+Add the plugin to your application's `build.gradle.kts`.
 
 ```kotlin
 plugins {
-    id("io.hndrs.git-properties") version "1.0.0"
+    java
+    id("io.hndrs.git-properties") version "2.0.0"
 }
 ```
 
-### Generating Git properties
+From a Git checkout with at least one commit, process the resources and inspect the file.
 
-Run `./gradlew generateGitProperties` to write `build/generated/resources/git/git.properties`.
-With the Java plugin, `processResources` copies the file to `build/resources/main/git.properties`
-and includes it in the application JAR. Keep the generated output outside the `processResources`
-destination. A second `git.properties` in `src/main/resources` causes a duplicate resource error
-under Gradle's default configuration.
+```bash
+./gradlew processResources
+cat build/resources/main/git.properties
+```
 
-If you previously ran `generateGitProperties` alone and read `build/resources/main/git.properties`,
-run `processResources` instead or read the task's `output` property.
+`generateGitProperties` writes to `build/generated/resources/git/git.properties`.
+With the Java plugin, `processResources` copies the file to `build/resources/main/git.properties`.
+Running `classes` or `jar` includes both steps automatically.
+
+## Configuration
+
+Configure `gitProperties` in each project that needs Git metadata. By default,
+the plugin includes all [available properties](#available-properties) in the main Java resources.
+
+| Extension property | Default | Purpose |
+| --- | --- | --- |
+| [`dotGitDirectory`](#select-the-git-repository) | Gradle root's `.git` | Select the Git checkout. |
+| [`branchName`](#branch-detection-on-ci) | Automatic | Override CI and local branch detection. |
+| [`continueOnError`](#handle-git-read-failures) | `false` | Continue without the file if Git metadata cannot be read. |
+| [`output`](#change-the-output-file) | `build/generated/resources/git/git.properties` | Choose where to generate the file. |
+| [`includeKeys`](#select-git-properties) | Empty set | Select the keys to generate. An empty set includes all keys. |
+| [`excludeKeys`](#select-git-properties) | Empty set | Omit these keys even if explicitly included. |
+| [`commitIdAbbrevLength`](#abbreviated-commit-id) | `7` | Set the length of `git.commit.id.abbrev` from 2 to 40. |
+| [`includeInResources`](#package-metadata-only-in-the-jar) | `true` | Let `processResources` copy the generated file. |
+
+### Select Git properties
+
+For a deployment report, select the branch and a 12-character commit ID.
+
+```kotlin
+gitProperties {
+    includeKeys.addAll("git.branch", "git.commit.id.abbrev")
+    commitIdAbbrevLength.set(12)
+}
+```
+
+The packaged file then contains just two lines.
+
+```properties
+git.branch=main
+git.commit.id.abbrev=e2f8a7bb7203
+```
+
+To keep the defaults and omit the build machine's hostname and Git user, use `excludeKeys`.
+
+```kotlin
+gitProperties {
+    excludeKeys.addAll("git.build.host", "git.build.user.name", "git.build.user.email")
+}
+```
+
+Use exact property names. An empty `includeKeys` selects all properties. Exclusions take
+precedence, and excluding every selected key produces an empty file. Unknown keys fail the build.
+
+Changes to excluded values leave the task's cache key unchanged. For consistent output across
+checkouts of the same commit, select stable values such as `git.commit.id`. The branch, remote
+URL and available tags can vary between checkouts.
+
+### Abbreviated commit ID
+
+`git.commit.id.abbrev` defaults to the first seven characters of the commit ID.
+Set `commitIdAbbrevLength` to a value from 2 to 40. The prefix may match more than
+one commit. The full ID and `git.commit.id.describe` stay unchanged.
 
 ### Select the Git repository
 
@@ -77,47 +148,74 @@ The plugin removes any stale output when a read fails. Invalid property names an
 abbreviation lengths still fail the build. For a single run, use
 `./gradlew generateGitProperties --continue-on-error`.
 
-### Select properties
+## Examples
 
-By default, the plugin writes all [available properties](#available-properties). Use `includeKeys`
-to generate only the properties your application needs.
+### Package metadata only in the JAR
 
-```kotlin
-gitProperties {
-    includeKeys.addAll("git.branch", "git.commit.id.abbrev")
-}
-```
-
-To keep the defaults and omit the build machine's hostname and Git user, use `excludeKeys`.
+If only the packaged application needs Git metadata, keep it off the main runtime
+and test classpaths. In a Java project, add the generated file directly to `jar`.
 
 ```kotlin
 gitProperties {
-    excludeKeys.addAll("git.build.host", "git.build.user.name", "git.build.user.email")
+    includeInResources.set(false)
+}
+
+tasks.jar {
+    from(tasks.named("generateGitProperties"))
 }
 ```
 
-Use exact property names. An empty `includeKeys` selects all properties. Exclusions take
-precedence, and excluding every selected key produces an empty file. Unknown keys fail the build.
+Running `test` alone now skips Git generation. You can still run
+`generateGitProperties` directly or use its output in another task.
 
-Changes to excluded values leave the task's cache key unchanged. For consistent output across
-checkouts of the same commit, select stable values such as `git.commit.id`. The branch, remote
-URL and available tags can vary between checkouts.
+### Read the commit from Java
 
-### Abbreviated commit ID
+Load the resource from the classpath so the same code works in a packaged JAR
+and when running from Gradle.
 
-By default, `git.commit.id.abbrev` contains the first seven characters of the commit ID.
-Set `commitIdAbbrevLength` to a value from 2 to 40 to choose a different prefix length.
+```java
+import java.io.IOException;
+import java.util.Properties;
 
-```kotlin
-gitProperties {
-    commitIdAbbrevLength.set(12)
+class BuildInfo {
+    static String commit() throws IOException {
+        var git = new Properties();
+        try (var stream = BuildInfo.class.getResourceAsStream("/git.properties")) {
+            if (stream != null) git.load(stream);
+        }
+        return git.getProperty("git.commit.id.abbrev", "unknown");
+    }
 }
 ```
 
-The prefix has a fixed length and may match more than one commit. This setting leaves
-`git.commit.id` and `git.commit.id.describe` unchanged.
+## Available properties
 
-### Tags and commit descriptions
+This example shows all supported keys. Missing and blank values are omitted.
+The build user comes from Git configuration, while the commit user is the author.
+The file can include email addresses, commit messages, the remote URL and the build
+machine's hostname. Review the keys before distributing a JAR.
+
+```properties
+git.branch=main
+git.build.host=build-01
+git.build.user.email=john@example.org
+git.build.user.name=John Smith
+git.closest.tag.commit.count=0
+git.closest.tag.name=release/v1
+git.commit.id=e2f8a7bb72036e7a7a03ba243ca0414914cdfa82
+git.commit.id.abbrev=e2f8a7b
+git.commit.id.describe=release/v1
+git.commit.message.full=Prepare release\n\nUpdate the changelog.
+git.commit.message.short=Prepare release
+git.commit.signed=true
+git.commit.time=2023-05-24T21:42:38Z
+git.commit.user.email=john@example.org
+git.commit.user.name=John Smith
+git.remote.origin.url=git@github.com:hndrs/gradle-git-properties-plugin.git
+git.tags=release/v1,stable
+```
+
+## Tags and commit descriptions
 
 These properties use annotated and lightweight tags available in the local checkout.
 
@@ -150,68 +248,13 @@ gitProperties {
 }
 ```
 
-### Include Git metadata only in a Spring Boot JAR
-
-`gitProperties.includeInResources` defaults to `true`. Set it to `false` to keep Git metadata
-off the main runtime and test classpaths. The `generateGitProperties` task stays available
-for direct use or as an input to a packaging task.
-
-In a Spring Boot project, configure `bootJar` directly in `build.gradle.kts`.
-
-```kotlin
-import org.springframework.boot.gradle.tasks.bundling.BootJar
-
-gitProperties {
-    includeInResources.set(false)
-}
-
-tasks.named<BootJar>("bootJar") {
-    from(tasks.named("generateGitProperties")) {
-        into("BOOT-INF/classes")
-    }
-}
-```
-
-With this configuration, `test` skips Git generation. Running `bootJar` packages the current
-metadata at `BOOT-INF/classes/git.properties`. The plain JAR and `bootRun` omit it.
-
-### Isolated Projects and configuration cache
-
-The plugin supports [Isolated Projects](https://docs.gradle.org/current/userguide/isolated_projects.html)
-and the configuration cache. Apply the plugin in each subproject that needs Git metadata.
-Subprojects can share the root checkout while using different settings and output directories.
-
-On Gradle 9.7 or later, run `./gradlew processResources --isolated-projects --build-cache`.
-On earlier supported versions, replace `--isolated-projects` with
-`-Dorg.gradle.unsafe.isolated-projects=true`.
-
-Gradle can reuse the configuration after a commit. The plugin reads Git metadata when Gradle
-checks the task inputs, so the generated resource still reflects the current checkout.
-
-### Build cache and runtime classpaths
-
-Gradle tracks the generated content, including the build host and Git configuration by default. A change to
-`git.properties` can also cause tasks such as `test` to run again. If those tasks never rely on
-Git metadata, add [runtime classpath normalization](https://docs.gradle.org/current/userguide/build_cache_concepts.html#normalization)
-to the consuming project's `build.gradle.kts`:
-
-```kotlin
-normalization {
-    runtimeClasspath {
-        ignore("git.properties")
-    }
-}
-```
-
-This applies to all runtime classpath inputs in that project. The JAR still contains the current
-metadata. Leave normalization disabled if a task uses these properties to determine its result.
-
-### Branch detection on CI
+## Branch detection on CI
 
 CI runners often check out a commit with a detached HEAD. To populate `git.branch`, the plugin
 first checks for a non-blank branch override, then looks for a ref from the active CI provider.
 If neither is available, it uses the local Git branch or the commit ID on a detached HEAD.
 
+If only the generic `CI` flag is present, the plugin also checks the GitHub variables.
 For each provider, the plugin checks these variables from left to right and skips blank values.
 
 | CI provider | Branch or tag variables in priority order |
@@ -227,7 +270,7 @@ For each provider, the plugin checks these variables from left to right and skip
 | TeamCity | `TEAMCITY_BUILD_BRANCH`, `teamcity.build.branch` |
 | Travis CI | `TRAVIS_BRANCH` |
 
-For Jenkins, the plugin drops the `origin/` prefix from `GIT_BRANCH`.
+For Jenkins, the plugin removes `refs/remotes/` and then `origin/` from `GIT_BRANCH` when present.
 Azure and CodeBuild refs such as `refs/heads/feature/login` become `feature/login`.
 CodeBuild accepts `branch/` and `tag/` webhook triggers. For `CODEBUILD_SOURCE_VERSION`,
 only explicit `refs/heads/` and `refs/tags/` values are used.
@@ -251,24 +294,76 @@ For a single run, `--branch-name` takes precedence over `gitProperties.branchNam
 ./gradlew generateGitProperties --branch-name="feature/login"
 ```
 
-### Available Properties
+## Gradle caching
 
-```properties
-git.branch=main
-git.build.host=localHost
-git.build.user.email=john.smith@gradlemail.com
-git.build.user.name=John Smith
-git.closest.tag.commit.count=0
-git.closest.tag.name=release/v1
-git.commit.id=e2f8a7bb72036e7a7a03ba243ca0414914cdfa82
-git.commit.id.abbrev=e2f8a7b
-git.commit.id.describe=release/v1
-git.commit.message.full=Merge pull request #1 from hndrs/prepare-initial-release\n\nPreparation of first release. Covers important cache test cases and cleans up code
-git.commit.message.short=Merge pull request #1 from hndrs/prepare-initial-release
-git.commit.signed=true
-git.commit.time=2023-05-24T21:42:38Z
-git.commit.user.email=john.smith@gradlemail.com
-git.commit.user.name=John Smith
-git.remote.origin.url=git@github.com:hndrs/gradle-git-properties-plugin.git
-git.tags=release/v1,stable
+### Isolated Projects and configuration cache
+
+The plugin supports [Isolated Projects](https://docs.gradle.org/current/userguide/isolated_projects.html)
+and the configuration cache. Apply the plugin in each subproject that needs Git metadata.
+Subprojects can share the root checkout while using different settings and output directories.
+
+On Gradle 9.7 or later, run `./gradlew processResources --isolated-projects --build-cache`.
+On earlier supported versions, replace `--isolated-projects` with
+`-Dorg.gradle.unsafe.isolated-projects=true`.
+
+Gradle can reuse the configuration after a commit. The plugin reads Git metadata when Gradle
+checks the task inputs, so the generated resource still reflects the current checkout.
+
+### Build cache and runtime classpaths
+
+The build cache stores the generated file. Gradle can restore it when the selected
+metadata matches an earlier build, even in a different checkout. A change to
+`git.properties` can also cause tasks such as `test` to run again. If those tasks never rely on
+Git metadata, add [runtime classpath normalisation](https://docs.gradle.org/current/userguide/build_cache_concepts.html#normalization)
+to the consuming project's `build.gradle.kts`.
+
+```kotlin
+normalization {
+    runtimeClasspath {
+        ignore("git.properties")
+    }
+}
 ```
+
+This applies to all runtime classpath inputs in that project. The JAR still contains the current
+metadata. Leave normalisation disabled if a task uses these properties to determine its result.
+
+## Compatibility
+
+| Version 2.0.0 | Support |
+| --- | --- |
+| Gradle | 8.14.9 or later |
+| Java | 17 or later to run Gradle |
+| Spring Boot | Tested with 4.2.1 on Gradle 9.9.4 |
+| Configuration cache | Reuse the configured build across commits |
+| Build cache | Restore generated files when selected metadata matches |
+| Isolated Projects | Use separate settings and outputs in parallel subprojects |
+
+The [CI matrix](.github/workflows/hndrs-gradle-check.yml) tests Gradle 8.14.9 and
+9.0.0 on Java 17 and 21, plus the [wrapper](gradle/wrapper/gradle-wrapper.properties)
+on Java 17, 21 and 25. See [cache behaviour](#isolated-projects-and-configuration-cache)
+and [how to run the tests](src/TESTING.md).
+
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| Gradle cannot find `gitProperties` | The extension requires version 2.0.0 or later. See the [1.0.0 instructions](https://github.com/hndrs/gradle-git-properties-plugin/blob/v1.0.0/README.md) for task configuration. |
+| Git metadata cannot be read | Check that the repository has a commit and the [Git directory](#select-the-git-repository) points to the right checkout. |
+| `processResources` reports a duplicate | Remove any extra copy of `git.properties` from `src/main/resources` or custom copy tasks. |
+| The closest tag is missing | Fetch the tag and enough history to reach it from HEAD. A shallow clone may lack either. |
+
+## Try the sample
+
+The [example project](example/build.gradle.kts) loads the plugin directly from this
+repository. From the repository root, run the following commands to try 2.0.0
+without publishing it.
+
+```bash
+cd example
+./gradlew processResources --configuration-cache --build-cache
+cat build/resources/main/git.properties
+```
+
+Compare `git.commit.id` with `git rev-parse HEAD`. Run the same Gradle command
+again without changing the checkout to see `generateGitProperties` stay up to date.

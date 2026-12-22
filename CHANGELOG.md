@@ -5,11 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [Unreleased] (2.0.0)
 
 ### Added
 
 - Configure `branchName`, `continueOnError` and `output` through the `gitProperties` extension.
+- Set `gitProperties.includeInResources` to `false` to keep `git.properties` out of Java resources while retaining manual generation.
+- Read Git metadata from linked worktrees and submodules via their `.git` files.
+- Support parallel subproject builds with Gradle's Isolated Projects enabled.
 - Expose the tag and commit count from `git.commit.id.describe` as `git.closest.tag.name` and `git.closest.tag.commit.count`.
 - Select a Git repository with `gitProperties.dotGitDirectory` when the Gradle and Git roots differ.
 - Configure the length of `git.commit.id.abbrev` with `commitIdAbbrevLength` (default 7).
@@ -20,7 +23,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Raised the minimum supported Gradle version to 8.14.9.
+- **Breaking change** — Gradle 8.14.9 or later is required.
+- **Breaking change** — `generateGitProperties` now writes to `build/generated/resources/git/git.properties`.
+  Run `processResources` to populate `build/resources/main/git.properties` in Java projects.
+  See the [migration guide](docs/migration.md).
+- Use the Gradle root project's `.git` by default and respect each project's configured build directory.
+- Base up-to-date checks and build cache keys on the generated content. Changes to excluded properties
+  or unrelated files in `.git` no longer invalidate the task.
+
+### Fixed
+
+- Refresh Git metadata when Gradle reuses the configuration cache.
+- Remove stale `git.properties` files when a Git read fails with `continueOnError` enabled.
+- Preserve Unicode, backslashes and whitespace in property values, including multi-line commit messages.
+- Strip credentials, query strings and fragments from remote URLs while preserving SSH login names.
+- Ignore blank branch names and disabled CI providers when detecting the branch.
+- Prevent `generateGitProperties` and `processResources` from writing to the same directory by default.
 
 ## [1.0.0]
 
