@@ -27,11 +27,13 @@ class GitPropertiesPlugin : Plugin<Project> {
         }
         target.plugins.withType(JavaPlugin::class.java) {
             val output = generate.flatMap { it.output }
+            val include = extension.includeInResources
+            // Cache the source selection with the task graph so they cannot disagree on reuse.
+            val resources = target.providers.provider {
+                if (include.get()) listOf(output) else emptyList()
+            }
             target.tasks.named(JavaPlugin.PROCESS_RESOURCES_TASK_NAME, ProcessResources::class.java) {
-                // An empty source removes both the task dependency and any previously copied file.
-                from(extension.includeInResources.map { include ->
-                    if (include) listOf(output) else emptyList()
-                })
+                from(resources)
             }
         }
     }
