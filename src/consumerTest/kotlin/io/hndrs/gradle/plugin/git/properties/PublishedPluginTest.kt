@@ -4,6 +4,7 @@ import io.kotest.assertions.assertSoftly
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.engine.spec.tempdir
 import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.file.shouldNotExist
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import org.eclipse.jgit.api.Git
@@ -64,7 +65,7 @@ class PublishedPluginTest : StringSpec({
 
             build.appendText("\ngitProperties { includeInResources.set(false) }\n")
             runner.build().task(":generateGitProperties") shouldBe null
-            output.exists() shouldBe false
+            output.shouldNotExist()
             output.resolveSibling("app.txt").readText() shouldBe "app"
         }
     }

@@ -8,6 +8,7 @@ import io.hndrs.gradle.plugin.git.properties.runner
 import io.hndrs.gradle.plugin.git.properties.withProject
 import io.kotest.assertions.assertSoftly
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.datatest.withData
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 
@@ -26,13 +27,11 @@ class CommitIdAbbrevLengthFunctionalTest : StringSpec({
         }
     }
 
-    for (invalid in listOf(1, 41)) {
-        "rejects abbreviation length $invalid even with --continue-on-error" {
-            withProject {
-                configure("gitProperties { commitIdAbbrevLength.set($invalid) }")
-                val failed = runner(TASK, "--continue-on-error").buildAndFail()
-                failed.output shouldContain "commitIdAbbrevLength must be between 2 and 40"
-            }
+    withData(nameFn = { "rejects abbreviation length $it even with --continue-on-error" }, 1, 41) { invalid ->
+        withProject {
+            configure("gitProperties { commitIdAbbrevLength.set($invalid) }")
+            val failed = runner(TASK, "--continue-on-error").buildAndFail()
+            failed.output shouldContain "commitIdAbbrevLength must be between 2 and 40"
         }
     }
 })

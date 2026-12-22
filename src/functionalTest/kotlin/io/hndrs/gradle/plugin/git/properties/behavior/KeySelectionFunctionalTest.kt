@@ -10,6 +10,8 @@ import io.hndrs.gradle.plugin.git.properties.runner
 import io.hndrs.gradle.plugin.git.properties.withProject
 import io.kotest.assertions.assertSoftly
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.datatest.withData
+import io.kotest.matchers.maps.shouldContainKey
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 
@@ -28,7 +30,7 @@ class KeySelectionFunctionalTest : StringSpec({
             initialCommit()
             runner(TASK).build()
             val defaults = properties().toMap()
-            defaults.containsKey("git.build.host") shouldBe true
+            defaults shouldContainKey "git.build.host"
             configure("gitProperties { excludeKeys.add('git.build.host') }")
             runner(TASK).build()
             properties().toMap() shouldBe defaults - "git.build.host"
@@ -49,15 +51,16 @@ class KeySelectionFunctionalTest : StringSpec({
         }
     }
 
-    for (option in listOf("includeKeys", "excludeKeys")) {
-        "unknown $option fail even with --continue-on-error" {
-            withProject {
-                configure("gitProperties { $option.add('git.commit.typo') }")
-                val failure = runner(TASK, "--continue-on-error").buildAndFail()
-                assertSoftly(failure.output) {
-                    this shouldContain "Unknown git.properties keys"
-                    this shouldContain "git.commit.typo"
-                }
+    withData(
+        nameFn = { "rejects unknown keys in $it even with --continue-on-error" },
+        "includeKeys", "excludeKeys"
+    ) { option ->
+        withProject {
+            configure("gitProperties { $option.add('git.commit.typo') }")
+            val failure = runner(TASK, "--continue-on-error").buildAndFail()
+            assertSoftly(failure.output) {
+                this shouldContain "Unknown git.properties keys"
+                this shouldContain "git.commit.typo"
             }
         }
     }

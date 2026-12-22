@@ -6,6 +6,7 @@ import io.hndrs.gradle.plugin.git.properties.properties
 import io.hndrs.gradle.plugin.git.properties.runner
 import io.hndrs.gradle.plugin.git.properties.withProject
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.datatest.withData
 import io.kotest.matchers.shouldBe
 import org.gradle.testkit.runner.TaskOutcome.SUCCESS
 
@@ -62,13 +63,12 @@ class GitBranchFunctionalTest : StringSpec({
         "bitbucket" to mapOf("BITBUCKET_BUILD_NUMBER" to "123", "BITBUCKET_BRANCH" to "bitbucket"),
         "codebuild" to mapOf("CODEBUILD_BUILD_ARN" to "build", "CODEBUILD_WEBHOOK_HEAD_REF" to "refs/heads/codebuild")
     )
-    for ((branch, environment) in branches) {
-        "resolves the $branch branch" {
-            withProject {
-                initialCommit()
-                runner(TASK, environment = environment).build().task(":$TASK")?.outcome shouldBe SUCCESS
-                properties()["git.branch"] shouldBe branch
-            }
+
+    withData(nameFn = { "resolves the ${it.key} branch" }, branches.entries) { (branch, environment) ->
+        withProject {
+            initialCommit()
+            runner(TASK, environment = environment).build().task(":$TASK")?.outcome shouldBe SUCCESS
+            properties()["git.branch"] shouldBe branch
         }
     }
 })

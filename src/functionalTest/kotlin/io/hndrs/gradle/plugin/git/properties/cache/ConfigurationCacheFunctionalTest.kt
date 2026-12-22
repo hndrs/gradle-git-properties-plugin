@@ -13,6 +13,7 @@ import io.hndrs.gradle.plugin.git.properties.runner
 import io.hndrs.gradle.plugin.git.properties.withProject
 import io.kotest.assertions.assertSoftly
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.file.shouldNotExist
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import org.gradle.testkit.runner.TaskOutcome.SUCCESS
@@ -79,7 +80,7 @@ class ConfigurationCacheFunctionalTest : StringSpec({
                     this["git.commit.id"] shouldBe commit.name
                     this["git.branch"] shouldBe "feature"
                 }
-                resolve(GENERATED).exists() shouldBe false
+                resolve(GENERATED).shouldNotExist()
             }
         }
     }
@@ -121,7 +122,7 @@ class ConfigurationCacheFunctionalTest : StringSpec({
         withProject {
             runner(TASK, buildCache = false).buildAndFail().output shouldContain "Cannot read Git metadata"
             runner(TASK, "--continue-on-error", buildCache = false).build()
-            resolve(GENERATED).exists() shouldBe false
+            resolve(GENERATED).shouldNotExist()
 
             val commit = initialCommit()
             val recovered = runner(TASK, "--continue-on-error", buildCache = false).build()
@@ -147,7 +148,7 @@ class ConfigurationCacheFunctionalTest : StringSpec({
                 output shouldContain "Configuration cache entry reused"
                 task(":$TASK") shouldBe null
             }
-            resolve("build/resources/main/git.properties").exists() shouldBe false
+            resolve("build/resources/main/git.properties").shouldNotExist()
         }
     }
 
@@ -167,7 +168,7 @@ class ConfigurationCacheFunctionalTest : StringSpec({
                     val next = git.commitChange()
                     val result = runner("test", "bootJar", buildCache = false).build()
                     result.assertConfigurationCacheReused(SUCCESS)
-                    resolve("build/resources/main/git.properties").exists() shouldBe false
+                    resolve("build/resources/main/git.properties").shouldNotExist()
                     assertJarCommit("BOOT-INF/classes/git.properties", next.name)
                 }
             }

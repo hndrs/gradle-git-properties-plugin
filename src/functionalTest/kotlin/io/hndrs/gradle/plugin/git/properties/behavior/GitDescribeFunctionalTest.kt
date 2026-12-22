@@ -15,6 +15,7 @@ import io.hndrs.gradle.plugin.git.properties.runner
 import io.hndrs.gradle.plugin.git.properties.withProject
 import io.kotest.assertions.assertSoftly
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.maps.shouldNotContainKey
 import io.kotest.matchers.shouldBe
 
 class GitDescribeFunctionalTest : StringSpec({
@@ -67,7 +68,7 @@ class GitDescribeFunctionalTest : StringSpec({
                 this[CLOSEST_TAG] shouldBe "v1"
                 this[COMMIT_COUNT] shouldBe "2"
                 this[DESCRIBE] shouldBe git("describe", "--tags", "HEAD")
-                this[TAGS] shouldBe null
+                this shouldNotContainKey TAGS
             }
         }
     }

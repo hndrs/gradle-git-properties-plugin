@@ -1,6 +1,7 @@
 package io.hndrs.gradle.plugin.git.properties.data
 
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.datatest.withData
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
@@ -41,26 +42,26 @@ class GitConfigPropertiesProviderTest : StringSpec({
         origin("https://host.example/repo.git?token=secret") shouldBe "https://host.example/repo.git"
     }
 
-    for (url in listOf(
+    withData(
+        nameFn = { url -> "preserves the remote $url" },
         "git@github.com:hndrs/repo.git",
         "github.com:hndrs/repo.git",
         "git@github.com/hndrs/gradle-git-properties-plugin.git",
         "ssh://git@host.example:2222/team/repo.git",
         "someUnrelatedString"
-    )) {
-        "preserves the remote $url" {
-            origin(url) shouldBe url
-        }
+    ) { url ->
+        origin(url) shouldBe url
     }
 
     "strips SSH passwords and retains the port and path" {
         origin("ssh://git:p%40ss@host.example:2222/team/repo.git") shouldBe "ssh://host.example:2222/team/repo.git"
     }
 
-    for (url in listOf("https://user:pass@bad@host.example/repo.git", "https>")) {
-        "omits the malformed remote $url" {
-            origin(url) shouldBe null
-        }
+    withData(mapOf(
+        "omits a remote with ambiguous credentials" to "https://user:pass@bad@host.example/repo.git",
+        "omits a remote with invalid URI syntax" to "https>"
+    )) { url ->
+        origin(url) shouldBe null
     }
 })
 

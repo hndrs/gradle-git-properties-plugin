@@ -4,12 +4,10 @@ sonarqube = "7.6.0.18749"
 jacoco = "0.8.16"
 testkit-jacoco = "1.1.2"
 mockk = "1.14.13"
-junit = "5.13.4"
 kotest = "6.3.0"
 jgit = "7.8.1.202611041320-r"
 
 [libraries]
-junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
 mockk = { module = "io.mockk:mockk", version.ref = "mockk" }
 jgit = { module = "org.eclipse.jgit:org.eclipse.jgit", version.ref = "jgit" }
 kotest-assertions-core = { module = "io.kotest:kotest-assertions-core", version.ref = "kotest" }

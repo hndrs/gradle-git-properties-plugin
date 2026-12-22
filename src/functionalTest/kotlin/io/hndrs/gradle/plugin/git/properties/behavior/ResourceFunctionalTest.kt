@@ -10,6 +10,7 @@ import io.hndrs.gradle.plugin.git.properties.properties
 import io.hndrs.gradle.plugin.git.properties.runner
 import io.hndrs.gradle.plugin.git.properties.withProject
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.file.shouldExist
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import org.gradle.testkit.runner.TaskOutcome.SUCCESS
@@ -58,8 +59,8 @@ class ResourceFunctionalTest : StringSpec({
             configure("apply plugin: 'java'")
             initialCommit()
             runner("classes").build().task(":$TASK")?.outcome shouldBe SUCCESS
-            resolve(GENERATED).exists() shouldBe true
-            resolve("build/resources/main/git.properties").exists() shouldBe true
+            resolve(GENERATED).shouldExist()
+            resolve("build/resources/main/git.properties").shouldExist()
         }
     }
 })

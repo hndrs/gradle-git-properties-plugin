@@ -12,7 +12,9 @@ import io.hndrs.gradle.plugin.git.properties.repository
 import io.hndrs.gradle.plugin.git.properties.runner
 import io.hndrs.gradle.plugin.git.properties.withProject
 import io.kotest.assertions.assertSoftly
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.file.shouldNotExist
 import io.kotest.matchers.shouldBe
 import org.gradle.testkit.runner.TaskOutcome.FROM_CACHE
 import org.gradle.testkit.runner.TaskOutcome.SUCCESS
@@ -130,8 +132,10 @@ class BuildCacheFunctionalTest : StringSpec({
             properties()["git.branch"] shouldBe "main"
 
             val restored = runner(TASK, environment = azure).build()
-            restored.assertConfigurationCacheReused(FROM_CACHE)
-            properties()["git.branch"] shouldBe "fix/login"
+            withClue("Returning to the original Azure branch after the Jenkins build") {
+                restored.assertConfigurationCacheReused(FROM_CACHE)
+                properties()["git.branch"] shouldBe "fix/login"
+            }
         }
     }
 
@@ -200,7 +204,7 @@ class BuildCacheFunctionalTest : StringSpec({
 
             git("checkout", "--orphan", "empty")
             runner("jar").build()
-            resolve(GENERATED).exists() shouldBe false
+            resolve(GENERATED).shouldNotExist()
             ZipFile(jar).use { it.getEntry("git.properties") } shouldBe null
 
             runner("clean", "jar").build()

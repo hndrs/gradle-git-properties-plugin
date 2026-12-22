@@ -14,6 +14,7 @@ import io.hndrs.gradle.plugin.git.properties.runner
 import io.hndrs.gradle.plugin.git.properties.withProject
 import io.kotest.assertions.assertSoftly
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.maps.shouldNotContainKey
 import io.kotest.matchers.shouldBe
 import org.gradle.testkit.runner.TaskOutcome.FROM_CACHE
 import org.gradle.testkit.runner.TaskOutcome.SUCCESS
@@ -83,7 +84,7 @@ class TagBuildCacheFunctionalTest : StringSpec({
 
             added.assertConfigurationCacheReused(UP_TO_DATE)
             assertSoftly(properties()) {
-                this[TAGS] shouldBe null
+                this shouldNotContainKey TAGS
                 this[DESCRIBE] shouldBe "release/v1"
                 this[CLOSEST_TAG] shouldBe "release/v1"
                 this[COMMIT_COUNT] shouldBe "0"
@@ -106,7 +107,7 @@ class TagBuildCacheFunctionalTest : StringSpec({
             val moved = runner(TASK).build()
             moved.assertConfigurationCacheReused(SUCCESS)
             assertSoftly(properties()) {
-                this[TAGS] shouldBe null
+                this shouldNotContainKey TAGS
                 this[DESCRIBE] shouldBe git("describe", "--tags", "HEAD")
                 this[CLOSEST_TAG] shouldBe "stable"
                 this[COMMIT_COUNT] shouldBe "1"

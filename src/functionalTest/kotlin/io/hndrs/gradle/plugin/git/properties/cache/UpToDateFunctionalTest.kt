@@ -16,6 +16,9 @@ import io.hndrs.gradle.plugin.git.properties.repository
 import io.hndrs.gradle.plugin.git.properties.runner
 import io.hndrs.gradle.plugin.git.properties.withProject
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.datatest.withData
+import io.kotest.matchers.maps.shouldBeEmpty
+import io.kotest.matchers.maps.shouldNotContainKey
 import io.kotest.matchers.shouldBe
 import org.gradle.testkit.runner.TaskOutcome.SUCCESS
 import org.gradle.testkit.runner.TaskOutcome.UP_TO_DATE
@@ -28,7 +31,7 @@ class UpToDateFunctionalTest : StringSpec({
             runner(TASK, environment = mapOf("ABBREV_LENGTH" to "7"), buildCache = false).build()
             val changed = runner(TASK, environment = mapOf("ABBREV_LENGTH" to "12"), buildCache = false).build()
             changed.assertConfigurationCacheReused(UP_TO_DATE)
-            properties()["git.commit.id.abbrev"] shouldBe null
+            properties() shouldNotContainKey "git.commit.id.abbrev"
         }
     }
 
@@ -48,7 +51,7 @@ class UpToDateFunctionalTest : StringSpec({
             runner(TASK, buildCache = false).build().task(":$TASK")?.outcome shouldBe UP_TO_DATE
             git("commit", "--allow-empty", "-m", "Third")
             runner(TASK, buildCache = false).build()
-            properties().isEmpty() shouldBe true
+            properties().shouldBeEmpty()
         }
     }
 
@@ -63,28 +66,29 @@ class UpToDateFunctionalTest : StringSpec({
         }
     }
 
-    for (normalize in listOf(false, true)) {
-        "a new commit updates the jar and leaves the consumer up to date only with normalization (enabled=$normalize)" {
-            withProject {
-                configure("""
-                    apply plugin: 'java'
-                    if ($normalize) {
-                        normalization { runtimeClasspath { ignore('git.properties') } }
-                    }
-                    tasks.register('consume') {
-                        inputs.files(sourceSets.main.runtimeClasspath).withNormalizer(ClasspathNormalizer)
-                        outputs.file(layout.buildDirectory.file('marker'))
-                        doLast { outputs.files.singleFile.text = 'done' }
-                    }
-                """.trimIndent())
-                repository().use { git ->
-                    git.commitChange()
-                    runner("consume", "jar", buildCache = false).build()
-                    val next = git.commitChange()
-                    val result = runner("consume", "jar", buildCache = false).build()
-                    result.assertConfigurationCacheReused(if (normalize) UP_TO_DATE else SUCCESS, ":consume")
-                    assertJarCommit("git.properties", next.name)
+    withData(mapOf(
+        "a new commit updates the jar and reruns the consumer by default" to false,
+        "normalization keeps the consumer up to date while the jar changes" to true
+    )) { normalize ->
+        withProject {
+            configure("""
+                apply plugin: 'java'
+                if ($normalize) {
+                    normalization { runtimeClasspath { ignore('git.properties') } }
                 }
+                tasks.register('consume') {
+                    inputs.files(sourceSets.main.runtimeClasspath).withNormalizer(ClasspathNormalizer)
+                    outputs.file(layout.buildDirectory.file('marker'))
+                    doLast { outputs.files.singleFile.text = 'done' }
+                }
+            """.trimIndent())
+            repository().use { git ->
+                git.commitChange()
+                runner("consume", "jar", buildCache = false).build()
+                val next = git.commitChange()
+                val result = runner("consume", "jar", buildCache = false).build()
+                result.assertConfigurationCacheReused(if (normalize) UP_TO_DATE else SUCCESS, ":consume")
+                assertJarCommit("git.properties", next.name)
             }
         }
     }

@@ -11,6 +11,7 @@ import io.hndrs.gradle.plugin.git.properties.runner
 import io.hndrs.gradle.plugin.git.properties.withProject
 import io.kotest.assertions.assertSoftly
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.file.shouldNotExist
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import org.gradle.testkit.runner.TaskOutcome.FAILED
@@ -40,7 +41,7 @@ class GitPropertiesFunctionalTest : StringSpec({
                 task(":$TASK")?.outcome shouldBe SUCCESS
                 output shouldContain "Skipping git.properties."
             }
-            resolve(GENERATED).exists() shouldBe false
+            resolve(GENERATED).shouldNotExist()
         }
     }
 
