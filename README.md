@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-<p align="center"><strong>Trace every JAR back to its Git commit.</strong></p>
+<p align="center"><strong>Know what’s running. Down to the commit.</strong></p>
 
 <p align="center">
   <a href="https://plugins.gradle.org/plugin/io.hndrs.git-properties">Plugin Portal</a> ·
