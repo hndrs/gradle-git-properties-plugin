@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Use typed Gradle providers such as `gitProperties.metadata.commit.id` in other tasks without generating `git.properties`.
+- Use typed Gradle providers such as `gitProperties.metadata.commit.id` in other tasks.
 - Configure `branchName`, `continueOnError` and `output` through the `gitProperties` extension.
 - Set `gitProperties.includeInResources` to `false` to keep `git.properties` out of Java resources while retaining manual generation.
 - Read Git metadata from linked worktrees and submodules via their `.git` files.

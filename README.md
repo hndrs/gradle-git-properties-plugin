@@ -20,7 +20,7 @@ Find the exact commit behind a running JVM application. The plugin generates
 `git.properties` from your checkout and packages it in your JAR.
 
 - [Choose which properties to publish](#select-git-properties), from a single commit ID to the full set of [available properties](#available-properties).
-- [Use Git metadata in Gradle tasks](#use-git-metadata-in-gradle-tasks) without generating a file.
+- [Use Git metadata in Gradle tasks](#use-git-metadata-in-gradle-tasks).
 - [Identify the closest tag](#tags-and-commit-descriptions) and count the commits since that release.
 - [Detect the branch on CI](#branch-detection-on-ci), even when the checkout has a detached HEAD.
 - [Reuse Gradle’s caches](#gradle-caching) and [keep metadata off the test classpath](#package-metadata-only-in-the-jar).
