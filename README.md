@@ -252,11 +252,15 @@ These properties use annotated and lightweight tags available in the local check
 
 - `git.tags` lists all tags pointing to HEAD in alphabetical order, separated by commas.
   The plugin omits it when HEAD has no tags.
-- `git.commit.id.describe` uses one reachable tag, like `git describe --tags HEAD`.
+- `git.commit.id.describe` describes HEAD using one reachable tag selected by JGit.
   Uncommitted changes do not affect the description.
 - `git.closest.tag.name` gives the tag JGit selected for that description.
 - `git.closest.tag.commit.count` counts commits reachable from HEAD but outside the
   tag's history, like `git rev-list <tag>..HEAD --count`.
+
+When multiple tags point to the same commit, JGit may select a different tag from
+`git describe --tags HEAD`. For example, it may choose a lightweight `latest` tag
+over an annotated `v2.0.0` tag. Use `git.tags` to see all tags pointing to HEAD.
 
 To find the closest tag, JGit considers only tags on HEAD or its ancestors. It follows parent links
 from HEAD. For example, if `v1.0.0-rc1` is three commits behind HEAD and `v1.0.0` is
