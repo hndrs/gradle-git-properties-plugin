@@ -2,6 +2,7 @@ package io.hndrs.gradle.plugin.git.properties.behavior
 
 import io.hndrs.gradle.plugin.git.properties.TASK
 import io.hndrs.gradle.plugin.git.properties.configure
+import io.hndrs.gradle.plugin.git.properties.git
 import io.hndrs.gradle.plugin.git.properties.initialCommit
 import io.hndrs.gradle.plugin.git.properties.properties
 import io.hndrs.gradle.plugin.git.properties.runner
@@ -60,8 +61,34 @@ class GitBranchFunctionalTest : StringSpec({
         }
     }
 
+    "uses the checked out branch outside CI" {
+        withProject {
+            initialCommit()
+            runner(TASK).build()
+            properties()["git.branch"] shouldBe "main"
+        }
+    }
+
+    "uses the commit ID on a detached HEAD when CI supplies no ref" {
+        withProject {
+            val commit = initialCommit()
+            git("checkout", "--detach")
+            runner(TASK, environment = mapOf("CI" to "true")).build()
+            properties()["git.branch"] shouldBe commit.name
+        }
+    }
+
     val branches = mapOf(
-        "main" to emptyMap(),
+        "feature/github" to mapOf(
+            "GITHUB_ACTIONS" to "true", "GITHUB_HEAD_REF" to "feature/github", "GITHUB_REF_NAME" to "42/merge"
+        ),
+        "feature/gitlab" to mapOf(
+            "GITLAB_CI" to "true", "CI_MERGE_REQUEST_SOURCE_BRANCH_NAME" to "feature/gitlab",
+            "CI_COMMIT_REF_NAME" to "refs/merge-requests/42/merge"
+        ),
+        "feature/travis" to mapOf(
+            "TRAVIS" to "true", "TRAVIS_PULL_REQUEST_BRANCH" to "feature/travis", "TRAVIS_BRANCH" to "main"
+        ),
         "actions" to mapOf("GITHUB_ACTIONS" to "true", "GITHUB_REF_NAME" to "actions"),
         "gitlab" to mapOf("GITLAB_CI" to "true", "CI_COMMIT_REF_NAME" to "gitlab"),
         "travis" to mapOf("TRAVIS" to "true", "TRAVIS_BRANCH" to "travis"),
@@ -76,9 +103,10 @@ class GitBranchFunctionalTest : StringSpec({
         "codebuild" to mapOf("CODEBUILD_BUILD_ARN" to "build", "CODEBUILD_WEBHOOK_HEAD_REF" to "refs/heads/codebuild")
     )
 
-    withData(nameFn = { "resolves the ${it.key} branch" }, branches.entries) { (branch, environment) ->
+    withData(nameFn = { "resolves ${it.key} on a detached HEAD" }, branches.entries) { (branch, environment) ->
         withProject {
             initialCommit()
+            git("checkout", "--detach")
             runner(TASK, environment = environment).build().task(":$TASK")?.outcome shouldBe SUCCESS
             properties()["git.branch"] shouldBe branch
         }

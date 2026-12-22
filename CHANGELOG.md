@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Prefer the source branch for GitLab merge requests and Travis CI pull requests.
 - Preserve commit timestamps beyond the January 2038 limit in `git.commit.time` and `metadata.commit.time`.
 - Refresh Git metadata when Gradle reuses the configuration cache.
 - Remove stale `git.properties` files when a Git read fails with `continueOnError` enabled.
