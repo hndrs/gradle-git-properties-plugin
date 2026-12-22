@@ -25,9 +25,7 @@ Find the exact commit behind a running JVM application. The plugin generates
 - [Detect the branch on CI](#branch-detection-on-ci), even when the checkout has a detached HEAD.
 - [Reuse Gradle’s caches](#gradle-caching) and [keep metadata off the test classpath](#package-metadata-only-in-the-jar).
 
-> **2.0.0 is unreleased.** [Try the sample](#try-the-sample) to use it locally.
-> For the published version, see the [1.0.0 README](https://github.com/hndrs/gradle-git-properties-plugin/blob/v1.0.0/README.md).
-> Upgrading an existing build? See the [migration guide](docs/migration.md).
+> Upgrading from 1.0.0? See the [migration guide](docs/migration.md).
 
 ## Quick start
 
