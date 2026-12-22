@@ -35,6 +35,30 @@ class PublishedPluginTest : StringSpec({
     }
 
     for ((dsl, script) in mapOf("Kotlin" to "build.gradle.kts", "Groovy" to "build.gradle")) {
+        "$dsl DSL uses metadata in an archive name without generating git.properties" {
+            val root = tempdir()
+            val commit = root.prepareConsumer(script)
+            root.resolve(script).appendText("\n" + """
+                gitProperties {
+                    includeInResources.set(false)
+                    excludeKeys.add("git.commit.id.abbrev")
+                    commitIdAbbrevLength.set(12)
+                }
+                tasks.jar {
+                    archiveClassifier.set(gitProperties.metadata.commit.idAbbrev)
+                }
+            """.trimIndent())
+
+            val runner = root.consumerRunner().withTestBuildArguments("jar")
+            runner.build()
+            val result = runner.build()
+            assertSoftly {
+                result.output shouldContain "Configuration cache entry reused"
+                result.task(":generateGitProperties") shouldBe null
+                root.resolve("build/libs/consumer-${commit.take(12)}.jar").isFile shouldBe true
+            }
+        }
+
         "$dsl DSL resolves the published plugin and tracks branch changes on configuration cache reuse" {
             val root = tempdir()
             val commit = root.prepareConsumer(script)

@@ -39,6 +39,21 @@ class GenerateGitPropertiesTaskTest : StringSpec({
         }
     }
 
+    "only resolving the host provider looks up an excluded hostname" {
+        mockkConstructor(BuildHostPropertiesProvider::class) {
+            every { anyConstructed<BuildHostPropertiesProvider>().get() } returns mapOf("git.build.host" to "runner")
+            val task = createTaskWithCommit()
+            val extension = task.project.extensions.getByType(GitPropertiesExtension::class.java)
+            extension.excludeKeys.add("git.build.host")
+            val host = extension.metadata.build.host
+            task.contents.get() shouldContain "git.commit.id=${extension.metadata.commit.id.get()}"
+            verify(exactly = 0) { anyConstructed<BuildHostPropertiesProvider>().get() }
+
+            host.get() shouldBe "runner"
+            verify(exactly = 1) { anyConstructed<BuildHostPropertiesProvider>().get() }
+        }
+    }
+
     "the task input includes the current build host" {
         mockkConstructor(BuildHostPropertiesProvider::class) {
             for (host in listOf("runner-one", "runner-two")) {

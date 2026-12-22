@@ -56,12 +56,12 @@ private class CommitMetadata(
         git.describe().setTarget(commit).setTags(true).setLong(true).call()?.let(::TagDescription)
     }
 
-    fun tagNames(): String? = tags.asSequence()
+    fun tagNames(): List<String>? = tags.asSequence()
         .map { git.repository.refDatabase.peel(it) }
         .filter { (it.peeledObjectId ?: it.objectId) == commit.id }
         .map { it.name.removePrefix(Constants.R_TAGS) }
         .sorted()
-        .joinToString(",")
+        .toList()
         .ifEmpty { null }
 }
 

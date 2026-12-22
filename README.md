@@ -20,6 +20,7 @@ Find the exact commit behind a running JVM application. The plugin generates
 `git.properties` from your checkout and packages it in your JAR.
 
 - [Choose which properties to publish](#select-git-properties), from a single commit ID to the full set of [available properties](#available-properties).
+- [Use Git metadata in Gradle tasks](#use-git-metadata-in-gradle-tasks).
 - [Identify the closest tag](#tags-and-commit-descriptions) and count the commits since that release.
 - [Detect the branch on CI](#branch-detection-on-ci), even when the checkout has a detached HEAD.
 - [Reuse Gradle’s caches](#gradle-caching) and [keep metadata off the test classpath](#package-metadata-only-in-the-jar).
@@ -95,9 +96,7 @@ gitProperties {
 Use exact property names. An empty `includeKeys` selects all properties. Exclusions take
 precedence, and excluding every selected key produces an empty file. Unknown keys fail the build.
 
-Changes to excluded values leave the task's cache key unchanged. For consistent output across
-checkouts of the same commit, select stable values such as `git.commit.id`. The branch, remote
-URL and available tags can vary between checkouts.
+For advice on which values to include in CI, see [Choosing cache-friendly inputs](#choosing-cache-friendly-inputs).
 
 ### Abbreviated commit ID
 
@@ -149,6 +148,40 @@ abbreviation lengths still fail the build. For a single run, use
 `./gradlew generateGitProperties --continue-on-error`.
 
 ## Examples
+
+### Use Git metadata in Gradle tasks
+
+Include the abbreviated commit ID in the JAR filename, for example `app-1.0-e2f8a7b.jar`.
+
+```kotlin
+tasks.jar {
+    archiveClassifier.set(gitProperties.metadata.commit.idAbbrev)
+}
+```
+
+Each value under `gitProperties.metadata` is a read-only Gradle `Provider`. Pass it directly
+to a task input so Gradle can resolve it lazily. Reading a value does not run
+`generateGitProperties` or require the Java plugin.
+
+| Path under `gitProperties.metadata` | Provided type |
+| --- | --- |
+| `branch`, `remote.originUrl` | `String` |
+| `commit.id`, `commit.idAbbrev`, `commit.idDescribe` | `String` |
+| `commit.message.short`, `commit.message.full` | `String` |
+| `commit.user.name`, `commit.user.email` | `String` |
+| `commit.time` | `java.time.Instant` |
+| `commit.signed` | `Boolean` |
+| `tags` | `List<String>` |
+| `closestTag.name` | `String` |
+| `closestTag.commitCount` | `Int` |
+| `build.host`, `build.user.name`, `build.user.email` | `String` |
+
+Use `gitProperties.metadata.closestTag.name.orElse("untagged")` to supply a fallback
+when no tag is reachable. With `continueOnError` enabled, a failed Git read also
+leaves the affected providers without a value.
+
+Providers use the extension's repository, branch and abbreviation settings.
+`includeKeys`, `excludeKeys` and overrides on the generation task only affect the file.
 
 ### Package metadata only in the JAR
 
@@ -295,6 +328,35 @@ For a single run, `--branch-name` takes precedence over `gitProperties.branchNam
 ```
 
 ## Gradle caching
+
+### Choosing cache-friendly inputs
+
+Two CI runners can build the same commit and produce different `git.properties` files.
+For better build cache reuse, [select only the properties you need](#select-git-properties).
+The commit ID stays the same across checkouts, but other values can vary.
+
+| Property | What can change at the same commit |
+| --- | --- |
+| `git.build.host` | The CI runner's hostname |
+| `git.build.user.name`, `git.build.user.email` | The runner's Git configuration |
+| `git.branch` | The branch checked out or reported by CI |
+| `git.remote.origin.url` | The URL used to clone the repository |
+| `git.tags` | The tags pointing to the commit in the local checkout |
+
+For example, if you exclude `git.build.host`, a hostname change alone leaves the
+`generateGitProperties` cache key unchanged. A task that uses `gitProperties.metadata.build.host`
+as an input still tracks the hostname.
+
+Pass providers directly to task inputs so Gradle can resolve them lazily.
+
+```kotlin
+tasks.jar {
+    archiveClassifier.set(gitProperties.metadata.commit.idAbbrev)
+}
+```
+
+Calling `.get()` during configuration makes the value a configuration input.
+When it changes, Gradle may need to configure the build again.
 
 ### Isolated Projects and configuration cache
 
