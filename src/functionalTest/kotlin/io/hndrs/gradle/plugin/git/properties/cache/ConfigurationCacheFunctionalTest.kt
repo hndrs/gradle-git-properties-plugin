@@ -19,6 +19,7 @@ import io.kotest.matchers.string.shouldContain
 import org.gradle.testkit.runner.TaskOutcome.SUCCESS
 import org.gradle.testkit.runner.TaskOutcome.UP_TO_DATE
 import java.io.File
+import java.util.zip.ZipFile
 
 class ConfigurationCacheFunctionalTest : StringSpec({
     "CI branch changes refresh the file without reconfiguring the build" {
@@ -101,6 +102,38 @@ class ConfigurationCacheFunctionalTest : StringSpec({
                 val changed = runner(":app:$TASK", buildCache = false).build()
                 changed.assertConfigurationCacheReused(SUCCESS, ":app:$TASK")
                 app.properties(output)["git.commit.id"] shouldBe next.name
+            }
+        }
+    }
+
+    "switching between local and CI builds keeps the JAR in sync with resource inclusion" {
+        withProject {
+            configure("""
+                apply plugin: 'java'
+                // Another plugin may realise this task before gitProperties is configured.
+                tasks.named('processResources').get()
+                gitProperties {
+                    includeInResources.set(providers.environmentVariable('CI').map { it.toBoolean() }.orElse(false))
+                }
+            """.trimIndent())
+            val ci = mapOf("CI" to "true")
+            repository().use { git ->
+                git.commitChange()
+                runner(TASK, buildCache = false).build()
+                runner("jar", buildCache = false).build().task(":$TASK") shouldBe null
+
+                val next = git.commitChange()
+                val enabled = runner("jar", environment = ci, buildCache = false).build()
+                assertJarCommit("git.properties", next.name)
+                enabled.task(":$TASK")?.outcome shouldBe SUCCESS
+                runner("jar", environment = ci, buildCache = false).build().assertConfigurationCacheReused(UP_TO_DATE)
+
+                val disabled = runner("jar", buildCache = false).build()
+                disabled.task(":$TASK") shouldBe null
+                resolve("build/resources/main/git.properties").shouldNotExist()
+                ZipFile(resolve("build/libs/app.jar")).use { jar ->
+                    jar.getEntry("git.properties") shouldBe null
+                }
             }
         }
     }
