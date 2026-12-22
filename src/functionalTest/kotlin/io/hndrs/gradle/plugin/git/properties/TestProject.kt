@@ -64,9 +64,11 @@ internal fun File.runner(
 internal fun File.properties(path: String = GENERATED): Properties =
     resolve(path).inputStream().use { Properties().apply { load(it) } }
 
+internal fun File.initialCommit() = repository().use { it.commitChange() }
+
 internal fun File.repository(): Git = Git.init().setInitialBranch("main").setDirectory(this).call()
 
-internal val author = PersonIdent("Developer", "dev@example.org")
+private val author = PersonIdent("Developer", "dev@example.org")
 
 internal fun Git.commitChange() = commit().setAllowEmpty(true).setSign(false)
     .setAuthor(author).setCommitter(author).setMessage("Subject").call()

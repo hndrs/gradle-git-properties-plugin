@@ -67,7 +67,6 @@ signing {
 
 dependencies {
     implementation(libs.jgit)
-    testImplementation(libs.junit.jupiter)
     testImplementation(libs.mockk)
 }
 

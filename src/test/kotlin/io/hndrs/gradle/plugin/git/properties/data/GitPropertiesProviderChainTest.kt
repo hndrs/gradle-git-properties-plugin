@@ -1,20 +1,17 @@
 package io.hndrs.gradle.plugin.git.properties.data
 
 import io.hndrs.gradle.plugin.git.properties.PropertiesFileWriter
-import io.kotest.matchers.shouldBe
 import io.kotest.core.spec.style.StringSpec
-import io.kotest.matchers.maps.shouldContainAll
+import io.kotest.matchers.shouldBe
 
 class GitPropertiesProviderChainTest : StringSpec({
-
-
-    "gets all values from all providers" {
+    "combines all properties without changing their types" {
         GitPropertiesProviderChain.of(
             GitPropertyProvider { mapOf("key" to "value") },
             GitPropertyProvider { mapOf("key1" to "value1") },
             GitPropertyProvider { mapOf("key2" to "value2") },
             GitPropertyProvider { mapOf("key3" to 3) },
-        ).get() shouldContainAll mapOf(
+        ).get() shouldBe mapOf(
             "key" to "value",
             "key1" to "value1",
             "key2" to "value2",

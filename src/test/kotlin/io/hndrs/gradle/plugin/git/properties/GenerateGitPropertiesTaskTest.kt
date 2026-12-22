@@ -3,7 +3,8 @@ package io.hndrs.gradle.plugin.git.properties
 import io.hndrs.gradle.plugin.git.properties.data.BuildHostPropertiesProvider
 import io.kotest.assertions.assertSoftly
 import io.kotest.assertions.throwables.shouldThrow
-import io.kotest.matchers.shouldNotBe
+import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.mockk.every
 import io.mockk.mockk
@@ -13,58 +14,42 @@ import io.mockk.verify
 import org.eclipse.jgit.api.Git
 import org.eclipse.jgit.lib.PersonIdent
 import org.gradle.api.GradleException
-import org.gradle.kotlin.dsl.withType
 import org.gradle.testfixtures.ProjectBuilder
-import org.junit.jupiter.api.Test
+import java.net.UnknownHostException
 
-class GenerateGitPropertiesPluginTest {
+class GenerateGitPropertiesTaskTest : StringSpec({
+    "the task defaults to the root checkout and generated resources directory" {
+        val task = createTask()
+        val root = task.project.projectDir
 
-    val project = ProjectBuilder.builder().build().also {
-        it.plugins.apply(GitPropertiesPlugin::class.java)
-    }
-
-    @Test
-    fun `generate properties task is configured`() {
-        assertSoftly(project.tasks.withType<GenerateGitPropertiesTask>().first()) {
-            this.dotGitDirectory.asFile.orNull shouldNotBe null
-            this.output.asFile.orNull shouldNotBe null
+        assertSoftly(task) {
+            dotGitDirectory.get().asFile shouldBe root.resolve(".git")
+            output.get().asFile shouldBe root.resolve("build/generated/resources/git/git.properties")
         }
     }
 
-    private fun createRepository() {
-        val author = PersonIdent("Tester", "test@example.org")
-        Git.init().setDirectory(project.projectDir).call().use { git ->
-            git.commit().setAllowEmpty(true).setSign(false).setMessage("First")
-                .setAuthor(author).setCommitter(author).call()
-        }
-    }
-
-    @Test
-    fun `excluding the build host skips hostname lookup`() {
-        createRepository()
-        val task = project.tasks.withType<GenerateGitPropertiesTask>().first()
+    "excluding the build host skips hostname lookup" {
+        val task = createTaskWithCommit()
         task.excludeKeys.add("git.build.host")
         mockkConstructor(BuildHostPropertiesProvider::class) {
-            every { anyConstructed<BuildHostPropertiesProvider>().get() } throws java.net.UnknownHostException()
+            every { anyConstructed<BuildHostPropertiesProvider>().get() } throws UnknownHostException()
             task.contents.get() shouldContain "git.commit.id="
         }
     }
 
-    @Test
-    fun `the task input includes the current build host`() {
-        createRepository()
+    "the task input includes the current build host" {
+        val task = createTaskWithCommit()
         mockkConstructor(BuildHostPropertiesProvider::class) {
             for (host in listOf("runner-one", "runner-two")) {
                 every { anyConstructed<BuildHostPropertiesProvider>().get() } returns mapOf("git.build.host" to host)
-                val task = project.tasks.register(host, GenerateGitPropertiesTask::class.java).get()
-                task.inputs.properties.getValue("contents").toString() shouldContain "git.build.host=$host"
+                val hostTask = task.project.tasks.register(host, GenerateGitPropertiesTask::class.java).get()
+                hostTask.inputs.properties.getValue("contents").toString() shouldContain "git.build.host=$host"
             }
         }
     }
 
-    @Test
-    fun `closes the repository when reading Git metadata fails`() {
-        val task = project.tasks.withType<GenerateGitPropertiesTask>().first()
+    "closes the repository when reading Git metadata fails" {
+        val task = createTask()
         val directory = task.dotGitDirectory.get().asFile
         val git = mockk<Git>(relaxUnitFun = true)
         every { git.repository } throws IllegalStateException("Cannot read repository")
@@ -75,4 +60,20 @@ class GenerateGitPropertiesPluginTest {
             verify(exactly = 1) { git.close() }
         }
     }
+})
+
+private fun createTask(): GenerateGitPropertiesTask {
+    val project = ProjectBuilder.builder().build()
+    project.plugins.apply(GitPropertiesPlugin::class.java)
+    return project.tasks.named("generateGitProperties", GenerateGitPropertiesTask::class.java).get()
+}
+
+private fun createTaskWithCommit(): GenerateGitPropertiesTask {
+    val task = createTask()
+    val author = PersonIdent("Tester", "test@example.org")
+    Git.init().setDirectory(task.project.projectDir).call().use { git ->
+        git.commit().setAllowEmpty(true).setSign(false).setMessage("First")
+            .setAuthor(author).setCommitter(author).call()
+    }
+    return task
 }

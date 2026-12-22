@@ -10,41 +10,16 @@ import org.eclipse.jgit.api.Git
 import org.eclipse.jgit.lib.PersonIdent
 import org.eclipse.jgit.revwalk.RevCommit
 import java.time.Instant
-import java.time.temporal.ChronoUnit
 
 class GitLogPropertiesProviderTest : StringSpec({
 
-    val testSHA = "beb5061f94f29901609ab3f5ab427ea18a8b85871fca519a9c0713ad99a53abd"
-    val testCommitTime = Instant.now().truncatedTo(ChronoUnit.SECONDS)
-    val testAuthor = PersonIdent("John Smith", "john.smith@gradlemail.com")
-    val testFullMessage = """
-                                Full Message
-                    
-                                    Another Nice Message
-                                """.trimIndent()
-
-    val git = mockk<Git>() {
-        every { repository.refDatabase.getRefsByPrefix("refs/tags/") } returns emptyList()
-        every { log().setMaxCount(1).call() } returns listOf(
-            mockk<RevCommit> {
-                every { name } returns testSHA
-                every { rawGpgSignature } returns ByteArray(0)
-                every { fullMessage } returns testFullMessage
-                every { shortMessage } returns testFullMessage.lines().first()
-                every { commitTime } returns testCommitTime.epochSecond.toInt()
-                every { authorIdent } returns testAuthor
-            }
-        )
-    }
-
-
-    val underTest = GitLogPropertiesProvider(git)
+    val commitId = "beb5061f94f29901609ab3f5ab427ea18a8b8587"
 
     "selecting only the commit ID skips the other commit fields" {
-        val commit = mockk<RevCommit> { every { name } returns testSHA }
+        val commit = mockk<RevCommit> { every { name } returns commitId }
         val repository = mockk<Git> { every { log().setMaxCount(1).call() } returns listOf(commit) }
 
-        GitLogPropertiesProvider(repository, setOf("git.commit.id")).get() shouldBe mapOf("git.commit.id" to testSHA)
+        GitLogPropertiesProvider(repository, setOf("git.commit.id")).get() shouldBe mapOf("git.commit.id" to commitId)
     }
 
     "all three description fields share a single describe call" {
@@ -70,21 +45,38 @@ class GitLogPropertiesProviderTest : StringSpec({
     }
 
     "resolves commit properties without walking history when there are no tags" {
-        underTest.get() shouldBe mapOf(
-            "git.commit.id" to testSHA,
+        val timestamp = Instant.parse("2025-01-02T03:04:05Z")
+        val author = PersonIdent("John Smith", "john.smith@gradlemail.com")
+        val message = "Full Message\n\n    Another Nice Message"
+
+        val git = mockk<Git> {
+            every { repository.refDatabase.getRefsByPrefix("refs/tags/") } returns emptyList()
+            every { log().setMaxCount(1).call() } returns listOf(
+                mockk<RevCommit> {
+                    every { name } returns commitId
+                    every { rawGpgSignature } returns ByteArray(0)
+                    every { fullMessage } returns message
+                    every { shortMessage } returns message.lines().first()
+                    every { commitTime } returns timestamp.epochSecond.toInt()
+                    every { authorIdent } returns author
+                }
+            )
+        }
+
+        GitLogPropertiesProvider(git).get() shouldBe mapOf(
+            "git.commit.id" to commitId,
             "git.commit.id.describe" to null,
             "git.closest.tag.name" to null,
             "git.closest.tag.commit.count" to null,
             "git.tags" to null,
-            "git.commit.id.abbrev" to testSHA.substring(0, 7),
-            "git.commit.message.full" to testFullMessage,
-            "git.commit.message.short" to testFullMessage.lines().first(),
-            "git.commit.time" to testCommitTime,
-            "git.commit.user.email" to testAuthor.emailAddress,
-            "git.commit.user.name" to testAuthor.name,
+            "git.commit.id.abbrev" to commitId.substring(0, 7),
+            "git.commit.message.full" to message,
+            "git.commit.message.short" to message.lines().first(),
+            "git.commit.time" to timestamp,
+            "git.commit.user.email" to author.emailAddress,
+            "git.commit.user.name" to author.name,
             "git.commit.signed" to true,
         )
         verify(exactly = 1) { git.repository.refDatabase.getRefsByPrefix("refs/tags/") }
     }
-
 })

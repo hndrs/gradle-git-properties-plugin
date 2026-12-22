@@ -5,13 +5,7 @@ import io.kotest.matchers.shouldBe
 import java.net.InetAddress
 
 class BuildHostPropertiesProviderTest : StringSpec({
-
-    val underTest = BuildHostPropertiesProvider()
-
-    "resolves host provider" {
-        underTest.get() shouldBe mapOf(
-            "git.build.host" to InetAddress.getLocalHost().hostName
-        )
+    "reports the local hostname as the build host" {
+        BuildHostPropertiesProvider().get() shouldBe mapOf("git.build.host" to InetAddress.getLocalHost().hostName)
     }
-
 })
