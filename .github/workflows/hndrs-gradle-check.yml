@@ -34,9 +34,17 @@ jobs:
 
       - name: Check the included build
         working-directory: example
+        env:
+          EXPECTED_BRANCH: ${{ github.event.pull_request.head.ref || github.ref_name }}
         run: |
           ./gradlew processResources --build-cache --configuration-cache
           grep -Fx "git.commit.id=$(git rev-parse HEAD)" build/resources/main/git.properties
+          # Read escaped Unicode branch names as Java properties.
+          jshell - <<'EOF' | grep -Fx -- "$EXPECTED_BRANCH"
+          var git = new Properties();
+          git.load(Files.newInputStream(Path.of("build/resources/main/git.properties")));
+          System.out.println(git.getProperty("git.branch"));
+          EOF
 
       - name: Analyze with SonarQube
         env:

@@ -298,10 +298,14 @@ For each provider, the plugin checks these variables from left to right and skip
 | Bitbucket Pipelines | `BITBUCKET_BRANCH`, `BITBUCKET_TAG` |
 | CircleCI | `CIRCLE_BRANCH`, `CIRCLE_TAG` |
 | GitHub Actions | `GITHUB_HEAD_REF`, `GITHUB_REF_NAME` |
-| GitLab CI | `CI_COMMIT_REF_NAME` |
+| GitLab CI | `CI_MERGE_REQUEST_SOURCE_BRANCH_NAME`, `CI_COMMIT_REF_NAME` |
 | Jenkins | `CHANGE_BRANCH`, `BRANCH_NAME`, `GIT_LOCAL_BRANCH`, `GIT_BRANCH` |
 | TeamCity | `TEAMCITY_BUILD_BRANCH`, `teamcity.build.branch` |
-| Travis CI | `TRAVIS_BRANCH` |
+| Travis CI | `TRAVIS_PULL_REQUEST_BRANCH`, `TRAVIS_BRANCH` |
+
+On pull requests and merge requests, the plugin prefers the source branch when the
+CI provider exposes it. The commit ID still identifies the checked-out commit, which
+may be a merge commit.
 
 For Jenkins, the plugin removes `refs/remotes/` and then `origin/` from `GIT_BRANCH` when present.
 Azure and CodeBuild refs such as `refs/heads/feature/login` become `feature/login`.

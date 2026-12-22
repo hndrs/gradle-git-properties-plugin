@@ -64,7 +64,7 @@ class PublishedPluginTest : StringSpec({
             val commit = root.prepareConsumer(script)
             val runner = root.consumerRunner()
             val output = root.resolve("build/resources/main/git.properties")
-            val ci = System.getenv() + ("GITLAB_CI" to "true")
+            val ci = System.getenv() - "CI_MERGE_REQUEST_SOURCE_BRANCH_NAME" + ("GITLAB_CI" to "true")
 
             runner.withEnvironment(ci + ("CI_COMMIT_REF_NAME" to "main")).build()
             assertSoftly(runner.build()) {
@@ -77,7 +77,10 @@ class PublishedPluginTest : StringSpec({
                 this shouldContain "git.branch=main"
             }
 
-            val changed = runner.withEnvironment(ci + ("CI_COMMIT_REF_NAME" to "feature")).build()
+            val mergeRequest = ci + mapOf(
+                "CI_COMMIT_REF_NAME" to "main", "CI_MERGE_REQUEST_SOURCE_BRANCH_NAME" to "feature"
+            )
+            val changed = runner.withEnvironment(mergeRequest).build()
             assertSoftly(changed) {
                 this.output shouldContain "Configuration cache entry reused"
                 task(":generateGitProperties")?.outcome shouldBe SUCCESS

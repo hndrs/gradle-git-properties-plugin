@@ -38,8 +38,9 @@ internal fun File.runner(
     buildCache: Boolean = true
 ): GradleRunner {
     val ci = setOf(
-        "GITLAB_CI", "CI_COMMIT_REF_NAME", "CI", "GITHUB_ACTIONS", "GITHUB_HEAD_REF", "GITHUB_REF_NAME",
-        "TRAVIS", "TRAVIS_BRANCH", "BRANCH_OVERRIDE",
+        "GITLAB_CI", "CI_MERGE_REQUEST_SOURCE_BRANCH_NAME", "CI_COMMIT_REF_NAME",
+        "CI", "GITHUB_ACTIONS", "GITHUB_HEAD_REF", "GITHUB_REF_NAME",
+        "TRAVIS", "TRAVIS_PULL_REQUEST_BRANCH", "TRAVIS_BRANCH", "BRANCH_OVERRIDE",
         "JENKINS_URL", "JOB_NAME", "CHANGE_BRANCH", "BRANCH_NAME", "GIT_LOCAL_BRANCH", "GIT_BRANCH",
         "TEAMCITY_VERSION", "TEAMCITY_BUILD_BRANCH", "teamcity.build.branch",
         "bamboo_buildKey", "bamboo_repository_pr_sourceBranch", "bamboo_planRepository_branch",

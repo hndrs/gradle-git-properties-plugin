@@ -48,6 +48,17 @@ class CiBranchResolverTest : StringSpec({
         resolve("TRAVIS" to "true", "TRAVIS_BRANCH" to "travis-main") shouldBe "travis-main"
     }
 
+    "GitLab and Travis keep the tag when the source branch is blank" {
+        assertSoftly {
+            resolve(
+                "GITLAB_CI" to "true", "CI_MERGE_REQUEST_SOURCE_BRANCH_NAME" to " ", "CI_COMMIT_REF_NAME" to "v1"
+            ) shouldBe "v1"
+            resolve(
+                "TRAVIS" to "true", "TRAVIS_PULL_REQUEST_BRANCH" to "", "TRAVIS_BRANCH" to "v1"
+            ) shouldBe "v1"
+        }
+    }
+
     "Jenkins prefers the pull request source to the checkout and job names" {
         resolve(
             "JENKINS_URL" to "https://jenkins.example.org", "CHANGE_BRANCH" to "feature/login",

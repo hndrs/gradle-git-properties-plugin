@@ -9,7 +9,8 @@ internal interface CiBranchStrategy {
 
 internal object GitLab : CiBranchStrategy {
     override val indicators = setOf("GITLAB_CI")
-    override fun resolve(env: Environment) = env("CI_COMMIT_REF_NAME")
+    override fun resolve(env: Environment) =
+        env("CI_MERGE_REQUEST_SOURCE_BRANCH_NAME") ?: env("CI_COMMIT_REF_NAME")
 }
 
 internal object GitHubActions : CiBranchStrategy {
@@ -23,7 +24,7 @@ internal object GitHubFallback : CiBranchStrategy by GitHubActions {
 
 internal object Travis : CiBranchStrategy {
     override val indicators = setOf("TRAVIS")
-    override fun resolve(env: Environment) = env("TRAVIS_BRANCH")
+    override fun resolve(env: Environment) = env("TRAVIS_PULL_REQUEST_BRANCH") ?: env("TRAVIS_BRANCH")
 }
 
 internal object Jenkins : CiBranchStrategy {
