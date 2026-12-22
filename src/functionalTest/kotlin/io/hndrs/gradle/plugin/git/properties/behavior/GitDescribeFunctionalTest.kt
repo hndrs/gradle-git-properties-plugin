@@ -83,7 +83,7 @@ class GitDescribeFunctionalTest : StringSpec({
             git("clone", "--depth=1", source.toPath().toUri().toString(), "shallow")
             // The tag exists locally, but its commit is beyond the shallow boundary.
             clone.git("fetch", "--depth=1", "origin", "tag", "v1.0")
-            configure("generateGitProperties.dotGitDirectory.set(layout.projectDirectory.dir('shallow/.git'))")
+            configure("gitProperties { dotGitDirectory.set(layout.projectDirectory.dir('shallow/.git')) }")
             runner(TASK).build()
             assertSoftly(properties()) {
                 assertNoTagProperties()

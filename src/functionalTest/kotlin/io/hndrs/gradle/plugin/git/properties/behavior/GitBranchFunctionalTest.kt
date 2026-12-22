@@ -1,6 +1,7 @@
 package io.hndrs.gradle.plugin.git.properties.behavior
 
 import io.hndrs.gradle.plugin.git.properties.TASK
+import io.hndrs.gradle.plugin.git.properties.configure
 import io.hndrs.gradle.plugin.git.properties.initialCommit
 import io.hndrs.gradle.plugin.git.properties.properties
 import io.hndrs.gradle.plugin.git.properties.runner
@@ -11,6 +12,17 @@ import io.kotest.matchers.shouldBe
 import org.gradle.testkit.runner.TaskOutcome.SUCCESS
 
 class GitBranchFunctionalTest : StringSpec({
+    "the command line overrides the branch configured on the extension" {
+        withProject {
+            configure("gitProperties { branchName.set('release') }")
+            initialCommit()
+
+            runner(TASK, "--branch-name=hotfix").build()
+
+            properties()["git.branch"] shouldBe "hotfix"
+        }
+    }
+
     "the command line overrides the detected branch" {
         withProject {
             initialCommit()

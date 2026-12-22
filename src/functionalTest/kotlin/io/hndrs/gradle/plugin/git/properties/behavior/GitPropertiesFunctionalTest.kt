@@ -47,8 +47,9 @@ class GitPropertiesFunctionalTest : StringSpec({
         }
     }
 
-    "continues after an empty repository error when requested" {
+    "the command line can enable continuation when the extension disables it" {
         withProject {
+            configure("gitProperties { continueOnError.set(false) }")
             repository().close()
             val result = runner(TASK, "--continue-on-error").build()
             assertSoftly(result) {

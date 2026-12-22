@@ -195,7 +195,7 @@ class BuildCacheFunctionalTest : StringSpec({
         withProject {
             configure("""
                 apply plugin: 'java'
-                generateGitProperties.continueOnError.set(true)
+                gitProperties { continueOnError.set(true) }
             """.trimIndent())
             val commit = initialCommit()
             runner("jar").build()

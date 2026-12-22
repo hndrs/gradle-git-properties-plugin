@@ -14,6 +14,26 @@ import org.gradle.testkit.runner.TaskOutcome.UP_TO_DATE
 import java.io.File
 
 class PublishedPluginTest : StringSpec({
+    "Kotlin DSL exposes the published task type and its generated accessor" {
+        val root = tempdir()
+        val commit = root.prepareConsumer("build.gradle.kts")
+        root.resolve("build.gradle.kts").appendText("\n" + """
+            gitProperties { includeKeys.addAll("git.branch", "git.commit.id.abbrev") }
+            tasks.named<io.hndrs.gradle.plugin.git.properties.GenerateGitPropertiesTask>("generateGitProperties") {
+                branchName.set("release")
+            }
+            tasks.generateGitProperties.configure {
+                commitIdAbbrevLength.set(12)
+            }
+        """.trimIndent())
+
+        root.consumerRunner().build()
+
+        root.resolve("build/resources/main/git.properties").readLines() shouldBe listOf(
+            "git.branch=release", "git.commit.id.abbrev=${commit.take(12)}"
+        )
+    }
+
     for ((dsl, script) in mapOf("Kotlin" to "build.gradle.kts", "Groovy" to "build.gradle")) {
         "$dsl DSL resolves the published plugin and tracks branch changes on configuration cache reuse" {
             val root = tempdir()
@@ -53,15 +73,22 @@ class PublishedPluginTest : StringSpec({
             build.appendText("\n" + """
                 gitProperties {
                     dotGitDirectory.set(layout.projectDirectory.dir(".git"))
+                    output.set(layout.buildDirectory.file("custom/git.properties"))
+                    continueOnError.set(false)
+                    branchName.set("release")
                     commitIdAbbrevLength.set(12)
                     includeKeys.addAll("git.branch", "git.commit.id", "git.commit.id.abbrev", "git.build.host")
                     excludeKeys.add("git.build.host")
                 }
             """.trimIndent())
             runner.build()
-            output.readLines() shouldBe listOf(
-                "git.branch=feature", "git.commit.id=$commit", "git.commit.id.abbrev=${commit.take(12)}"
+            val expected = listOf(
+                "git.branch=release", "git.commit.id=$commit", "git.commit.id.abbrev=${commit.take(12)}"
             )
+            assertSoftly {
+                root.resolve("build/custom/git.properties").readLines() shouldBe expected
+                output.readLines() shouldBe expected
+            }
 
             build.appendText("\ngitProperties { includeInResources.set(false) }\n")
             runner.build().task(":generateGitProperties") shouldBe null

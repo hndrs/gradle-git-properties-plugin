@@ -23,6 +23,8 @@ class GenerateGitPropertiesTaskTest : StringSpec({
         val root = task.project.projectDir
 
         assertSoftly(task) {
+            continueOnError.get() shouldBe false
+            branchName.orNull shouldBe null
             dotGitDirectory.get().asFile shouldBe root.resolve(".git")
             output.get().asFile shouldBe root.resolve("build/generated/resources/git/git.properties")
         }
@@ -30,7 +32,7 @@ class GenerateGitPropertiesTaskTest : StringSpec({
 
     "excluding the build host skips hostname lookup" {
         val task = createTaskWithCommit()
-        task.excludeKeys.add("git.build.host")
+        task.project.extensions.getByType(GitPropertiesExtension::class.java).excludeKeys.add("git.build.host")
         mockkConstructor(BuildHostPropertiesProvider::class) {
             every { anyConstructed<BuildHostPropertiesProvider>().get() } throws UnknownHostException()
             task.contents.get() shouldContain "git.commit.id="
@@ -38,11 +40,10 @@ class GenerateGitPropertiesTaskTest : StringSpec({
     }
 
     "the task input includes the current build host" {
-        val task = createTaskWithCommit()
         mockkConstructor(BuildHostPropertiesProvider::class) {
             for (host in listOf("runner-one", "runner-two")) {
                 every { anyConstructed<BuildHostPropertiesProvider>().get() } returns mapOf("git.build.host" to host)
-                val hostTask = task.project.tasks.register(host, GenerateGitPropertiesTask::class.java).get()
+                val hostTask = createTaskWithCommit()
                 hostTask.inputs.properties.getValue("contents").toString() shouldContain "git.build.host=$host"
             }
         }

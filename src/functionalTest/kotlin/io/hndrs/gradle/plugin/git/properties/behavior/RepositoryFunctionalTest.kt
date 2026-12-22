@@ -35,10 +35,7 @@ class RepositoryFunctionalTest : StringSpec({
             initialCommit()
             git("worktree", "add", "-b", "feature", other.absolutePath)
             other.git("commit", "--allow-empty", "-m", "worktree")
-            configure("""
-                generateGitProperties.dotGitDirectory.set(layout.projectDirectory.dir('other/.git'))
-                gitProperties { dotGitDirectory.set(layout.projectDirectory.dir('.git')) }
-            """.trimIndent())
+            configure("gitProperties { dotGitDirectory.set(layout.projectDirectory.dir('other/.git')) }")
             runner(TASK).build()
             assertSoftly(properties()) {
                 this["git.branch"] shouldBe "feature"
@@ -68,7 +65,7 @@ class RepositoryFunctionalTest : StringSpec({
             }
             source.git("tag", "--no-sign", "v1")
             git("clone", "--depth=1", "--branch=v1", source.toPath().toUri().toString(), "shallow")
-            configure("generateGitProperties.dotGitDirectory.set(layout.projectDirectory.dir('shallow/.git'))")
+            configure("gitProperties { dotGitDirectory.set(layout.projectDirectory.dir('shallow/.git')) }")
             runner(TASK).build()
             assertSoftly(properties()) {
                 this["git.commit.id"] shouldBe commit.name

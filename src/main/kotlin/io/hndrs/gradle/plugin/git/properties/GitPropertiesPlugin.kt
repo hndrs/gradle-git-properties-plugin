@@ -10,15 +10,20 @@ class GitPropertiesPlugin : Plugin<Project> {
     override fun apply(target: Project) {
         val extension = target.extensions.create("gitProperties", GitPropertiesExtension::class.java)
         extension.dotGitDirectory.convention(target.isolated.rootProject.projectDirectory.dir(".git"))
+        extension.output.convention(target.layout.buildDirectory.file("generated/resources/git/git.properties"))
+        extension.continueOnError.convention(false)
         extension.includeInResources.convention(true)
         extension.commitIdAbbrevLength.convention(DEFAULT_COMMIT_ID_ABBREV_LENGTH)
 
         val generate = target.tasks.register("generateGitProperties", GenerateGitPropertiesTask::class.java) {
             group = BasePlugin.BUILD_GROUP
-            dotGitDirectory.convention(extension.dotGitDirectory)
-            commitIdAbbrevLength.convention(extension.commitIdAbbrevLength)
-            includeKeys.convention(extension.includeKeys)
-            excludeKeys.convention(extension.excludeKeys)
+            dotGitDirectory.set(extension.dotGitDirectory)
+            output.set(extension.output)
+            branchName.set(extension.branchName)
+            continueOnError.set(extension.continueOnError)
+            commitIdAbbrevLength.set(extension.commitIdAbbrevLength)
+            includeKeys.set(extension.includeKeys)
+            excludeKeys.set(extension.excludeKeys)
         }
         target.plugins.withType(JavaPlugin::class.java) {
             val output = generate.flatMap { it.output }
