@@ -48,7 +48,7 @@ Running `classes` or `jar` includes both steps automatically.
 
 ## Examples
 
-### Choose what goes into the JAR
+### Select Git properties
 
 For a deployment report, you might need only the branch and commit ID. Add
 this block to `build.gradle.kts`.
@@ -87,6 +87,12 @@ class BuildInfo {
 }
 ```
 
+### Use Spring Boot Actuator
+
+Spring Boot automatically loads `git.properties` from the classpath into a `GitProperties` bean.
+With the plugin defaults, [Actuator’s `info` endpoint](https://docs.spring.io/spring-boot/reference/actuator/endpoints.html#actuator.endpoints.info.git-commit-information)
+can report the branch, commit ID and commit time when you expose it.
+
 ### Common tasks
 
 - [Choose from all available properties](docs/configuration.md#available-properties)
@@ -102,6 +108,7 @@ class BuildInfo {
 | --- | --- |
 | Gradle | 8.14.9 or later |
 | Java | 17 or later to run Gradle |
+| Spring Boot | Tested with 4.2.1 on Gradle 9.9.4 |
 | Configuration cache | Reuse the configured build across commits |
 | Build cache | Restore generated files when selected metadata matches |
 | Isolated Projects | Use separate settings and outputs in parallel subprojects |
