@@ -7,28 +7,43 @@ import io.hndrs.gradle.plugin.git.properties.initialCommit
 import io.hndrs.gradle.plugin.git.properties.properties
 import io.hndrs.gradle.plugin.git.properties.runner
 import io.hndrs.gradle.plugin.git.properties.withProject
+import io.kotest.assertions.assertSoftly
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.datatest.withData
 import io.kotest.matchers.shouldBe
 import org.gradle.testkit.runner.TaskOutcome.SUCCESS
 
 class GitBranchFunctionalTest : StringSpec({
-    "the command line overrides the branch configured on the extension" {
+    "a custom CI provider prefers the source branch on a detached HEAD" {
         withProject {
-            configure("gitProperties { branchName.set('release') }")
-            initialCommit()
+            configure("""
+                gitProperties {
+                    branchName.set(providers.environmentVariable('MY_CI_SOURCE_BRANCH')
+                        .filter { !it.isBlank() }
+                        .orElse(providers.environmentVariable('MY_CI_BRANCH')))
+                }
+            """.trimIndent())
+            val commit = initialCommit()
+            git("checkout", "--detach")
+            val ci = mapOf("MY_CI_SOURCE_BRANCH" to "feature", "MY_CI_BRANCH" to "merge")
 
-            runner(TASK, "--branch-name=hotfix").build()
+            runner(TASK, environment = ci).build()
+            assertSoftly(properties()) {
+                this["git.branch"] shouldBe "feature"
+                this["git.commit.id"] shouldBe commit.name
+            }
 
-            properties()["git.branch"] shouldBe "hotfix"
+            runner(TASK, environment = ci + ("MY_CI_SOURCE_BRANCH" to " ")).build()
+            properties()["git.branch"] shouldBe "merge"
         }
     }
 
-    "the command line overrides the detected branch" {
+    "a Gradle property supplied on the command line overrides the detected branch" {
         withProject {
+            configure("gitProperties { branchName.set(providers.gradleProperty('gitBranch')) }")
             initialCommit()
             val ci = mapOf("CI" to "true", "GITHUB_HEAD_REF" to "feature")
-            val result = runner(TASK, "--branch-name=custom", environment = ci).build()
+            val result = runner(TASK, "-PgitBranch=custom", environment = ci).build()
             result.task(":$TASK")?.outcome shouldBe SUCCESS
             properties()["git.branch"] shouldBe "custom"
         }
@@ -54,9 +69,10 @@ class GitBranchFunctionalTest : StringSpec({
 
     "a blank override falls back to CI" {
         withProject {
+            configure("gitProperties { branchName.set('  ') }")
             initialCommit()
             val ci = mapOf("CI" to "true", "GITHUB_REF_NAME" to "release")
-            runner(TASK, "--branch-name=  ", environment = ci).build()
+            runner(TASK, environment = ci).build()
             properties()["git.branch"] shouldBe "release"
         }
     }

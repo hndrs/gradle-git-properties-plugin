@@ -315,20 +315,22 @@ On [TeamCity](https://www.jetbrains.com/help/teamcity/predefined-build-parameter
 set the build parameter `env.TEAMCITY_BUILD_BRANCH` to `%teamcity.build.branch%`
 to expose the branch to Gradle. The plugin ignores the `<default>` placeholder.
 
-To supply a branch from another CI system, use a Gradle provider. When the variable
-is missing or blank, automatic detection still applies.
+For other CI systems, set `branchName` with a Gradle provider. This example prefers
+the pull request source branch and falls back to the branch used for pushes.
 
 ```kotlin
 gitProperties {
-    branchName.set(providers.environmentVariable("RELEASE_BRANCH"))
+    branchName.set(
+        providers.environmentVariable("MY_CI_SOURCE_BRANCH")
+            .filter { it.isNotBlank() }
+            .orElse(providers.environmentVariable("MY_CI_BRANCH"))
+    )
 }
 ```
 
-For a single run, `--branch-name` takes precedence over `gitProperties.branchName`.
-
-```bash
-./gradlew generateGitProperties --branch-name="feature/login"
-```
+If both variables are missing or blank, automatic detection still applies.
+The override affects `git.branch` and `gitProperties.metadata.branch`. The commit ID
+always comes from the checked-out commit.
 
 ## Gradle caching
 

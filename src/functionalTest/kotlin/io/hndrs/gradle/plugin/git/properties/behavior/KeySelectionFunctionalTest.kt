@@ -18,9 +18,9 @@ import io.kotest.matchers.string.shouldContain
 class KeySelectionFunctionalTest : StringSpec({
     "an allowlist skips the commit lookup when only the branch is requested" {
         withProject {
-            configure("gitProperties { includeKeys.add('git.branch') }")
+            configure("gitProperties { includeKeys.add('git.branch'); branchName.set('release') }")
             repository().close()
-            runner(TASK, "--branch-name=release").build()
+            runner(TASK).build()
             properties().toMap() shouldBe mapOf("git.branch" to "release")
         }
     }

@@ -37,10 +37,11 @@ class ConfigurationCacheFunctionalTest : StringSpec({
 
     "a branch override stays up to date when the CI branch changes" {
         withProject {
+            configure("gitProperties { branchName.set('release') }")
             initialCommit()
             val ci = mapOf("GITLAB_CI" to "true", "CI_COMMIT_REF_NAME" to "feature")
-            runner(TASK, "--branch-name=release", environment = ci, buildCache = false).build()
-            val local = runner(TASK, "--branch-name=release", buildCache = false).build()
+            runner(TASK, environment = ci, buildCache = false).build()
+            val local = runner(TASK, buildCache = false).build()
             local.assertConfigurationCacheReused(UP_TO_DATE)
             properties()["git.branch"] shouldBe "release"
         }
