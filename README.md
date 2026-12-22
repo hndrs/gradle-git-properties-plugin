@@ -21,7 +21,7 @@ or use Git metadata directly in Gradle tasks.
 
 - [Choose which properties to publish](#select-git-properties) and [keep metadata off the test classpath](#package-metadata-only-in-the-jar).
 - [Wire Git metadata directly into task inputs](#use-git-metadata-in-gradle-tasks) with lazy, typed providers.
-- [Find the closest tag](#tags-and-commit-descriptions) and count the commits since that release.
+- [Find the closest tag](#git-tags) and count the commits since that release.
 - [Detect branches on 10 CI platforms](#branch-detection-on-ci), even with a detached HEAD.
 - [Reuse Gradle’s configuration and build caches](#gradle-caching) and build with Isolated Projects.
 - Access the packaged metadata through Spring Boot’s `GitProperties` bean.
@@ -262,42 +262,21 @@ git.remote.origin.url=git@github.com:hndrs/gradle-git-properties-plugin.git
 git.tags=release/v1,stable
 ```
 
-## Tags and commit descriptions
+## Git tags
 
-These properties use annotated and lightweight tags available in the local checkout.
+The plugin considers annotated and lightweight tags on HEAD or its ancestors in the local checkout.
 
-- `git.tags` lists all tags pointing to HEAD in alphabetical order, separated by commas.
-  The plugin omits it when HEAD has no tags.
-- `git.commit.id.describe` describes HEAD using one reachable tag selected by JGit.
-  Uncommitted changes do not affect the description.
-- `git.closest.tag.name` gives the tag JGit selected for that description.
-- `git.closest.tag.commit.count` counts commits reachable from HEAD but outside the
-  tag's history, like `git rev-list <tag>..HEAD --count`.
-
-When multiple tags point to the same commit, JGit may select a different tag from
-`git describe --tags HEAD`. For example, it may choose a lightweight `latest` tag
-over an annotated `v2.0.0` tag. Use `git.tags` to see all tags pointing to HEAD.
-
-To find the closest tag, JGit considers only tags on HEAD or its ancestors. It follows parent links
-from HEAD. For example, if `v1.0.0-rc1` is three commits behind HEAD and `v1.0.0` is
-one commit ahead, JGit selects `v1.0.0-rc1` and reports a count of `3`.
-
-| `git.commit.id.describe` | `git.closest.tag.name` | `git.closest.tag.commit.count` |
+| Property | Example | Meaning |
 | --- | --- | --- |
-| `v1.0.0-rc1` | `v1.0.0-rc1` | `0` |
-| `v1.0.0-rc1-3-ge2f8a7b` | `v1.0.0-rc1` | `3` |
+| `git.tags` | `stable,v1.0.0` | All tags pointing to HEAD, in alphabetical order |
+| `git.commit.id.describe` | `v1.0.0-3-ge2f8a7b` | A tag-based identifier for HEAD |
+| `git.closest.tag.name` | `v1.0.0` | The closest reachable tag selected by JGit |
+| `git.closest.tag.commit.count` | `3` | Commits reachable from HEAD but not from that tag |
 
-The plugin omits all three fields when no tag is reachable, which can happen in shallow CI checkouts.
-Adding, moving or removing a tag can change the output even when the commit stays the same.
-For consistent results, finish fetching or updating tags before running the build.
+The plugin omits `git.tags` when HEAD has no tags. If no tag is reachable, as can happen
+in shallow CI checkouts, it omits all four properties.
 
-To skip tag lookups, exclude all four properties.
-
-```kotlin
-gitProperties {
-    excludeKeys.addAll("git.tags", "git.commit.id.describe", "git.closest.tag.name", "git.closest.tag.commit.count")
-}
-```
+When several tags point to the same commit, JGit may select a different tag from native Git.
 
 ## Branch detection on CI
 
