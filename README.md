@@ -345,10 +345,12 @@ Repository
 ```
 
 The report shows the extension settings and all 17 keys. It marks missing values
-with `[missing]` and keys outside your selection with `[excluded]`. Commit messages,
-user names, email addresses, the remote URL and the build hostname appear as
-`[redacted]` when present. These masks apply only to the report. The task leaves
-`git.properties` untouched.
+with `[missing]` and shows values excluded from `git.properties` with `[excluded]`.
+The task leaves the file untouched.
+
+Before running this task in CI, check who can read the logs. The report prints
+commit messages, names, email addresses, the build hostname and the sanitised
+remote URL, even when you exclude those keys from the file.
 
 ## Gradle caching
 

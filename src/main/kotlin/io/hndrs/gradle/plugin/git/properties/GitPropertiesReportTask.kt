@@ -1,5 +1,6 @@
 package io.hndrs.gradle.plugin.git.properties
 
+import io.hndrs.gradle.plugin.git.properties.data.BuildHostPropertiesProvider
 import io.hndrs.gradle.plugin.git.properties.data.GitBranchPropertiesProvider
 import io.hndrs.gradle.plugin.git.properties.data.GitConfigPropertiesProvider
 import io.hndrs.gradle.plugin.git.properties.data.GitLogPropertiesProvider
@@ -30,7 +31,8 @@ internal abstract class GitPropertiesReportTask : DefaultTask() {
         val repository = readGit(dotGitDirectory.get().asFile, continueOnError.get()) { git ->
             val branch = GitBranchPropertiesProvider(git, configuredBranch).resolve()
             val values = GitLogPropertiesProvider(git, supportedKeys, length).get() +
-                GitConfigPropertiesProvider(git, supportedKeys).get() + ("git.branch" to branch.name)
+                GitConfigPropertiesProvider(git, supportedKeys).get() + BuildHostPropertiesProvider().get() +
+                (GitBranchPropertiesProvider.GIT_BRANCH to branch.name)
             Snapshot(branch, values)
         }
 
@@ -65,22 +67,23 @@ internal abstract class GitPropertiesReportTask : DefaultTask() {
     }
 
     private class Snapshot(val branch: ResolvedBranch, val values: Map<String, Any?>) {
-        fun displayValue(key: String): String {
-            // Avoid resolving the build hostname just to mask it.
-            if (key == "git.build.host") return "[redacted]"
-            val value = values[key]
-            if (value == null || value is String && value.isBlank()) return "[missing]"
-            return when (key) {
-                "git.branch", "git.commit.id", "git.commit.id.abbrev", "git.commit.id.describe",
-                "git.commit.time", "git.commit.signed", "git.closest.tag.name", "git.closest.tag.commit.count" ->
-                    value.toString()
-                "git.tags" -> (value as List<*>).joinToString(",")
-                else -> "[redacted]"
-            }
+        fun displayValue(key: String): String = when (val value = values[key]) {
+            null -> "[missing]"
+            is List<*> -> value.joinToString(",")
+            else -> value.toString().ifBlank { "[missing]" }
         }
     }
 
     private fun StringBuilder.row(label: String, value: Any?, width: Int = 24) {
-        appendLine("  ${label.padEnd(width)}$value")
+        // Keep multi-line commit messages and terminal control characters on one report line.
+        val text = value.toString().replace(Regex("""[\p{Cc}\p{Zl}\p{Zp}]""")) {
+            when (it.value) {
+                "\n" -> "\\n"
+                "\r" -> "\\r"
+                "\t" -> "\\t"
+                else -> "\\u%04x".format(it.value.single().code)
+            }
+        }
+        appendLine("  ${label.padEnd(width)}$text")
     }
 }
