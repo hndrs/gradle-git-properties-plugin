@@ -384,6 +384,8 @@ tasks.jar {
 }
 ```
 
+Using Git metadata in output filenames may invalidate the configuration cache when the value changes.
+
 Calling `.get()` during configuration makes the value a configuration input.
 When it changes, Gradle may need to configure the build again.
 
