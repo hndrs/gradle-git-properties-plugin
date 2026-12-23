@@ -14,7 +14,7 @@ import org.gradle.testkit.runner.TaskOutcome.UP_TO_DATE
 import java.io.File
 
 class PublishedPluginTest : StringSpec({
-    "Kotlin DSL exposes the task type and allows independent generation" {
+    "Kotlin DSL can consume the generator output by task name" {
         val root = tempdir()
         val commit = root.prepareConsumer("build.gradle.kts")
         root.resolve("build.gradle.kts").appendText("\n" + """
@@ -23,18 +23,15 @@ class PublishedPluginTest : StringSpec({
                 branchName.set("release")
                 commitIdAbbrevLength.set(12)
             }
-            tasks.register<io.hndrs.gradle.plugin.git.properties.GenerateGitPropertiesTask>("extraGit") {
-                dotGitDirectory.set(layout.projectDirectory.dir(".git"))
-                branchName.set("other")
-                includeKeys.add("git.branch")
-                output.set(layout.buildDirectory.file("extra/git.properties"))
+            tasks.register<Copy>("collectGitProperties") {
+                from(tasks.named("generateGitProperties"))
+                into(layout.buildDirectory.dir("collected"))
             }
         """.trimIndent())
 
-        root.consumerRunner().withTestBuildArguments("classes", "extraGit").build()
+        root.consumerRunner().withTestBuildArguments("collectGitProperties").build()
 
-        root.resolve("build/extra/git.properties").readLines() shouldBe listOf("git.branch=other")
-        root.resolve("build/resources/main/git.properties").readLines() shouldBe listOf(
+        root.resolve("build/collected/git.properties").readLines() shouldBe listOf(
             "git.branch=release", "git.commit.id.abbrev=${commit.take(12)}"
         )
     }

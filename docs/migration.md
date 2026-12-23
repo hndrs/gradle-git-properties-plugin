@@ -52,10 +52,11 @@ gitProperties {
 Keep only the overrides you need. Replace `--continue-on-error` with `continueOnError.set(true)`
 to let both generation and metadata providers tolerate missing Git data.
 
-`GenerateGitPropertiesTask` remains public for typed integrations. If you register
-another instance, set its `dotGitDirectory` and give it a separate `output` file.
-It defaults to a seven-character commit ID prefix and fails on Git read errors.
-Only the built-in task inherits settings from the extension.
+`GenerateGitPropertiesTask` is now internal. Remove imports of the task type and
+use `tasks.named("generateGitProperties")` to [consume the generated file](#check-how-you-read-the-file).
+If you registered additional generators to copy the same metadata to several locations,
+use a `Copy` task for each destination. For different metadata settings, apply the
+plugin to each relevant subproject and configure its own extension.
 
 By default, each subproject reads
 `.git` from the Gradle root and writes to its own build directory. If the Git root

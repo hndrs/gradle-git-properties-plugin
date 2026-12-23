@@ -24,8 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Breaking change** — Configure the built-in `generateGitProperties` task through the
-  [extension](docs/migration.md#configure-the-extension). Replace `--continue-on-error` with `continueOnError.set(true)`.
+- **Breaking change** — `GenerateGitPropertiesTask` is now internal. Configure the generator through the
+  [extension](docs/migration.md#configure-the-extension) and use `tasks.named("generateGitProperties")`
+  to consume its output. Replace `--continue-on-error` with `continueOnError.set(true)`.
 - **Breaking change** — Replace `--branch-name` with a provider on [`gitProperties.branchName`](docs/migration.md#supply-a-branch-from-the-command-line).
 - **Breaking change** — Gradle 8.14.9 or later is required.
 - **Breaking change** — The Git readers and provider chain are now internal.

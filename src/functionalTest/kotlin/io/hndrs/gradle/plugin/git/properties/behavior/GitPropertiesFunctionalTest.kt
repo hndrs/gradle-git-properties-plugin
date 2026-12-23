@@ -57,34 +57,11 @@ class GitPropertiesFunctionalTest : StringSpec({
         }
     }
 
-    "a manually registered task defaults to a seven-character commit ID" {
+    "the generator writes a seven-character commit prefix by default" {
         withProject {
             val commit = initialCommit()
-            configure("""
-                gitProperties { commitIdAbbrevLength.set(12) }
-                tasks.register('extraGit', io.hndrs.gradle.plugin.git.properties.GenerateGitPropertiesTask) {
-                    dotGitDirectory.set(layout.projectDirectory.dir('.git'))
-                    output.set(layout.buildDirectory.file('extra/git.properties'))
-                }
-            """.trimIndent())
-
-            runner("extraGit").build().task(":$TASK") shouldBe null
-            properties("build/extra/git.properties")["git.commit.id.abbrev"] shouldBe commit.name.take(7)
-        }
-    }
-
-    "a manually registered task reports Git failures unless continuation is requested" {
-        withProject {
-            configure("""
-                tasks.register('extraGit', io.hndrs.gradle.plugin.git.properties.GenerateGitPropertiesTask) {
-                    dotGitDirectory.set(layout.projectDirectory.dir('missing'))
-                    output.set(layout.buildDirectory.file('extra/git.properties'))
-                    continueOnError.set(providers.gradleProperty('skipFailures').isPresent())
-                }
-            """.trimIndent())
-
-            runner("extraGit").buildAndFail().output shouldContain "Cannot read Git metadata"
-            runner("extraGit", "-PskipFailures").build().output shouldContain "Skipping Git metadata."
+            runner(TASK).build()
+            properties()["git.commit.id.abbrev"] shouldBe commit.name.take(7)
         }
     }
 

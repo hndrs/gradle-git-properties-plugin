@@ -13,37 +13,28 @@ import io.mockk.mockkStatic
 import io.mockk.verify
 import org.eclipse.jgit.api.Git
 import org.eclipse.jgit.lib.PersonIdent
-import org.gradle.api.GradleException
 import org.gradle.testfixtures.ProjectBuilder
 import java.net.UnknownHostException
 
 class GenerateGitPropertiesTaskTest : StringSpec({
-    "the task defaults to the root checkout and generated resources directory" {
-        val task = createTask()
-        val root = task.project.projectDir
-
-        assertSoftly(task) {
-            continueOnError.get() shouldBe false
-            branchName.orNull shouldBe null
-            dotGitDirectory.get().asFile shouldBe root.resolve(".git")
-            output.get().asFile shouldBe root.resolve("build/generated/resources/git/git.properties")
-        }
-    }
-
-    "the built-in task follows late extension changes and rejects local overrides" {
-        val task = createTask()
+    "the generator follows the extension even after task realisation" {
+        val task = createTaskWithCommit()
         val extension = task.project.extensions.getByType(GitPropertiesExtension::class.java)
-        extension.branchName.set("release")
-        task.branchName.get() shouldBe "release"
+        val root = task.project.projectDir
+        assertSoftly {
+            extension.continueOnError.get() shouldBe false
+            extension.branchName.orNull shouldBe null
+            extension.dotGitDirectory.get().asFile shouldBe root.resolve(".git")
+            task.output.get().asFile shouldBe root.resolve("build/generated/resources/git/git.properties")
+        }
 
-        assertSoftly(task) {
-            shouldThrow<IllegalStateException> { branchName.set("other") }
-            shouldThrow<IllegalStateException> { continueOnError.set(true) }
-            shouldThrow<IllegalStateException> { commitIdAbbrevLength.set(12) }
-            shouldThrow<IllegalStateException> { dotGitDirectory.set(project.projectDir) }
-            shouldThrow<IllegalStateException> { output.set(project.file("other.properties")) }
-            shouldThrow<IllegalStateException> { includeKeys.add("git.branch") }
-            shouldThrow<IllegalStateException> { excludeKeys.add("git.branch") }
+        extension.branchName.set("release")
+        extension.output.set(root.resolve("custom/git.properties"))
+        assertSoftly {
+            task.contents.get() shouldContain "git.branch=release"
+            task.output.get().asFile shouldBe root.resolve("custom/git.properties")
+            shouldThrow<IllegalStateException> { task.contents.set("other") }
+            shouldThrow<IllegalStateException> { task.output.set(root.resolve("other.properties")) }
         }
     }
 
@@ -83,13 +74,15 @@ class GenerateGitPropertiesTaskTest : StringSpec({
 
     "closes the repository when reading Git metadata fails" {
         val task = createTask()
-        val directory = task.dotGitDirectory.get().asFile
+        val directory = task.project.projectDir.resolve(".git")
         val git = mockk<Git>(relaxUnitFun = true)
-        every { git.repository } throws IllegalStateException("Cannot read repository")
+        val readFailure = IllegalStateException("Cannot read repository")
+        every { git.repository } throws readFailure
 
         mockkStatic(Git::class) {
             every { Git.open(directory) } returns git
-            shouldThrow<GradleException> { task.generateGitProperties() }
+            val failure = shouldThrow<RuntimeException> { task.generateGitProperties() }
+            generateSequence<Throwable>(failure) { it.cause }.last() shouldBe readFailure
             verify(exactly = 1) { git.close() }
         }
     }
