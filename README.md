@@ -21,17 +21,19 @@
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-Trace a running application back to its Git commit. Package [selected properties](#select-git-properties)
-in your JAR and use [Git metadata in your build](#access-git-metadata-in-your-build).
+Generate `git.properties` and access [Git metadata directly in your Gradle build](#access-git-metadata-in-your-build).
+
+The plugin supports Gradle’s [configuration cache, build cache and up-to-date checks](#cache-behaviour)
+as well as [Isolated Projects](#isolated-projects).
 
 | Version 2.0.0 | Support |
 | --- | --- |
 | [Gradle](.github/workflows/hndrs-gradle-check.yml) | 8.14.9+ |
 | [Java](.github/workflows/hndrs-gradle-check.yml) | 17+ to run Gradle |
-| [Configuration cache](#isolated-projects-and-configuration-cache) | ✅ |
-| [Build cache](#gradle-caching) | ✅ |
-| [Up-to-date checks](#try-the-sample) | ✅ |
-| [Isolated Projects](#isolated-projects-and-configuration-cache) | ✅ |
+| [Configuration cache](#cache-behaviour) | ✅ |
+| [Build cache](#cache-behaviour) | ✅ |
+| [Up-to-date checks](#cache-behaviour) | ✅ |
+| [Isolated Projects](#isolated-projects) | ✅ |
 | [Spring Boot packaging](src/TESTING.md#gradle-compatibility) | ✅ Tested with 4.2.1 on Gradle 9.9.4 |
 | [CI branch detection](#branch-detection-on-ci) | 10 providers |
 
@@ -54,6 +56,56 @@ With the Java plugin, `classes` and `jar` automatically include Git metadata fro
 Run `./gradlew processResources` to see the file at `build/resources/main/git.properties`.
 
 [`./gradlew -q gitPropertiesReport`](#inspect-git-metadata) shows the detected branch, its source and all property values.
+
+## Cache behaviour
+
+- **Configuration cache** — Gradle can reuse the configured build across commits while `generateGitProperties` reads the current checkout.
+- **Build cache** — When the selected metadata matches, Gradle can restore `git.properties` from a shared cache across machines.
+- **Up-to-date checks** — Changes to excluded properties alone leave `generateGitProperties` up to date.
+
+For example, [excluding](#select-git-properties) `git.build.host` lets two CI runners reuse the same
+file even if their hostnames differ. A task that uses `gitProperties.metadata.build.host` as an
+input still tracks the hostname.
+
+Pass [providers](#access-git-metadata-in-your-build) directly to task inputs. Calling `.get()` during
+configuration or using metadata in output filenames can invalidate the configuration cache when values change.
+
+<details>
+<summary>Which values can change at the same commit?</summary>
+
+| Property | What can change at the same commit |
+| --- | --- |
+| `git.build.host` | The CI runner's hostname |
+| `git.build.user.name`, `git.build.user.email` | The runner's Git configuration |
+| `git.branch` | The branch checked out or reported by CI |
+| `git.remote.origin.url` | The URL used to clone the repository |
+| [Tag properties](#available-properties) | Local tags and available history |
+
+</details>
+
+<details>
+<summary>When changes to git.properties cause tests to run again</summary>
+
+Changes to `git.properties` can cause `test` to run again. Gradle's [runtime classpath normalisation](https://docs.gradle.org/current/userguide/build_cache_concepts.html#normalization)
+can prevent these reruns if no task depends on the resource's contents at runtime.
+
+```kotlin
+normalization {
+    runtimeClasspath {
+        ignore("git.properties")
+    }
+}
+```
+
+This affects every runtime classpath input in the project. The JAR still contains the current metadata.
+
+</details>
+
+### Isolated Projects
+
+For [Isolated Projects](https://docs.gradle.org/current/userguide/isolated_projects.html),
+apply the plugin in each relevant subproject. Use `--isolated-projects` on Gradle 9.7 or later
+and `-Dorg.gradle.unsafe.isolated-projects=true` on earlier supported versions.
 
 ## Configuration
 
@@ -314,48 +366,6 @@ and failed lookups as `[unavailable]`. Use `--debug` for failure details.
 
 **Check who can read your CI logs.** Even excluded values are printed, including email
 addresses, commit messages, the hostname and the sanitised remote URL.
-
-## Gradle caching
-
-Gradle can restore `git.properties` across checkouts when the selected metadata matches.
-[Filtering out values](#select-git-properties) that vary between machines can improve cache reuse.
-
-| Property | What can change at the same commit |
-| --- | --- |
-| `git.build.host` | The CI runner's hostname |
-| `git.build.user.name`, `git.build.user.email` | The runner's Git configuration |
-| `git.branch` | The branch checked out or reported by CI |
-| `git.remote.origin.url` | The URL used to clone the repository |
-| [Tag properties](#available-properties) | Local tags and available history |
-
-For example, if you exclude `git.build.host`, a hostname change alone leaves the
-`generateGitProperties` cache key unchanged. A task that uses `gitProperties.metadata.build.host`
-as an input still tracks the hostname.
-
-### Isolated Projects and configuration cache
-
-Gradle can reuse the configuration across commits. Pass [providers](#access-git-metadata-in-your-build)
-directly to task inputs. Calling `.get()` during configuration or using metadata in output
-filenames can invalidate the configuration cache when values change.
-
-For [Isolated Projects](https://docs.gradle.org/current/userguide/isolated_projects.html),
-apply the plugin in each relevant subproject. Use `--isolated-projects` on Gradle 9.7 or later
-and `-Dorg.gradle.unsafe.isolated-projects=true` on earlier supported versions.
-
-### Build cache and runtime classpaths
-
-Changes to `git.properties` can cause `test` to run again. Gradle's [runtime classpath normalisation](https://docs.gradle.org/current/userguide/build_cache_concepts.html#normalization)
-can prevent these reruns if no task depends on the resource's contents at runtime.
-
-```kotlin
-normalization {
-    runtimeClasspath {
-        ignore("git.properties")
-    }
-}
-```
-
-This affects every runtime classpath input in the project. The JAR still contains the current metadata.
 
 ## Try the sample
 
