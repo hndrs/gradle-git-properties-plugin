@@ -22,7 +22,7 @@
 </p>
 
 Trace a running application back to its Git commit. Package [selected properties](#select-git-properties)
-in your JAR or use [Gradle providers](#access-git-metadata-in-your-build) in other tasks.
+in your JAR and use [Git metadata in your build](#access-git-metadata-in-your-build).
 
 | Version 2.0.0 | Support |
 | --- | --- |
@@ -50,16 +50,15 @@ plugins {
 }
 ```
 
-In a checkout with at least one commit, run `./gradlew processResources` and open
-`build/resources/main/git.properties`. Running `classes` or `jar` also generates the file.
+With the Java plugin, `classes` and `jar` automatically include Git metadata from your checkout.
+Run `./gradlew processResources` to see the file at `build/resources/main/git.properties`.
 
-To see the detected branch, its source and all property values, run
-[`./gradlew -q gitPropertiesReport`](#inspect-git-metadata) locally.
+[`./gradlew -q gitPropertiesReport`](#inspect-git-metadata) shows the detected branch, its source and all property values.
 
 ## Configuration
 
-Configure `gitProperties` in each project that needs Git metadata. By default,
-the plugin includes all [available properties](#available-properties) in the main Java resources.
+The `gitProperties` extension controls which Git metadata each project publishes and where it goes.
+By default, the plugin includes all [available properties](#available-properties) in the main Java resources.
 
 | Extension property | Default | Purpose |
 | --- | --- | --- |
@@ -69,12 +68,13 @@ the plugin includes all [available properties](#available-properties) in the mai
 | [`output`](#change-the-output-file) | `build/generated/resources/git/git.properties` | Choose where to generate the file. |
 | [`includeKeys`](#select-git-properties) | Empty set | Select the keys to generate. An empty set includes all keys. |
 | [`excludeKeys`](#select-git-properties) | Empty set | Omit these keys even if explicitly included. |
-| [`commitIdAbbrevLength`](#select-git-properties) | `7` | Set the length of `git.commit.id.abbrev` from 2 to 40. |
+| [`commitIdAbbrevLength`](#select-git-properties) | `7` | Set the prefix length of `git.commit.id.abbrev` (2–40). A prefix may match multiple commits. |
 | [`includeInResources`](#package-metadata-only-in-the-jar) | `true` | Let `processResources` copy the generated file. |
 
 ### Select Git properties
 
-For a deployment report, select the branch and a 12-character commit ID.
+`includeKeys` limits the file to the properties you choose. This example includes just
+the branch and a 12-character commit ID prefix. `commitIdAbbrevLength` only affects `git.commit.id.abbrev`.
 
 ```kotlin
 gitProperties {
@@ -83,9 +83,8 @@ gitProperties {
 }
 ```
 
-An abbreviated ID may match several commits. Its length affects neither the full ID nor `git.commit.id.describe`.
-
-To keep the defaults and omit the build machine's hostname and Git user, use `excludeKeys`.
+`excludeKeys` leaves out specific properties. Here, the file omits the hostname and
+the Git identity configured on the build machine.
 
 ```kotlin
 gitProperties {
@@ -93,13 +92,13 @@ gitProperties {
 }
 ```
 
-Use exact [property names](#available-properties). Unknown keys fail the build.
-Excluding every selected key produces an empty file.
+Both filters accept exact [property names](#available-properties). Exclusions take precedence.
+Unknown keys fail the build. Excluding every selected key produces an empty file.
 
 ### Select the Git repository
 
-All subprojects use the Gradle root's `.git` by default. The plugin never searches parent directories.
-If the Git root is one level above the project, point to it explicitly.
+`dotGitDirectory` selects the checkout for each project. All projects share the Gradle
+root's `.git` by default. This example uses a repository one level above the project.
 
 ```kotlin
 gitProperties {
@@ -107,13 +106,13 @@ gitProperties {
 }
 ```
 
-For a subproject's own repository, use `layout.projectDirectory.dir(".git")`.
-Linked worktrees and submodules with a `.git` file are supported.
+A subproject can use its own repository with `layout.projectDirectory.dir(".git")`.
+Linked worktrees and submodules are supported. The plugin never searches parent directories.
 
 ### Change the output file
 
-`processResources` automatically picks up the configured output. Keep the generated
-file outside `build/resources/main` so the two tasks write to separate locations.
+`output` controls the generated file's name and location. `processResources` picks up
+the file automatically. Keep it outside `build/resources/main` so each task owns its output.
 
 ```kotlin
 gitProperties {
@@ -123,7 +122,8 @@ gitProperties {
 
 ### Handle Git read failures
 
-For source archives without Git history, allow the build to continue without metadata.
+`continueOnError` lets the build continue when Git metadata is unavailable,
+for example when building from a source archive.
 
 ```kotlin
 gitProperties {
@@ -138,10 +138,10 @@ Invalid keys and abbreviation lengths still fail the build.
 
 ### Access Git metadata in your build
 
-`gitProperties.metadata` exposes Git values as read-only Gradle providers. Pass them
-directly to task inputs for publishing, deployment or reporting.
+`gitProperties.metadata` exposes Git values as read-only Gradle providers. You can use them
+as inputs to publishing, deployment or reporting tasks.
 
-For example, you can include the abbreviated commit ID in a JAR filename such as `app-1.0-e2f8a7b.jar`.
+This example adds the abbreviated commit ID to a JAR filename, such as `app-1.0-e2f8a7b.jar`.
 
 ```kotlin
 tasks.jar {
@@ -149,8 +149,8 @@ tasks.jar {
 }
 ```
 
-Reading these providers requires neither the Java plugin nor
-`generateGitProperties`. The `includeKeys` and `excludeKeys` filters apply only to the file.
+Providers work independently of the Java plugin and `generateGitProperties`.
+The `includeKeys` and `excludeKeys` filters apply only to the file.
 
 <details>
 <summary>Git metadata providers and types</summary>
@@ -174,7 +174,8 @@ For optional values, supply a fallback such as `gitProperties.metadata.closestTa
 
 ### Package metadata only in the JAR
 
-To keep Git metadata off the development and test classpaths, add it directly to the JAR.
+Setting `includeInResources` to `false` keeps the file off the development and test
+classpaths. This example adds it directly to the JAR.
 
 ```kotlin
 gitProperties {
@@ -190,8 +191,8 @@ Running `test` alone now skips Git generation.
 
 ### Read the commit from code
 
-Read `git.properties` from the classpath. With JAR-only packaging, running from
-Gradle returns `unknown` because the resource is only in the packaged JAR.
+Applications can read `git.properties` from the classpath. This Kotlin example returns
+`unknown` if the resource or commit ID is missing.
 
 ```kotlin
 import java.util.Properties
@@ -213,8 +214,8 @@ machine's hostname. Review the keys before distributing a JAR.
 <details>
 <summary>Show all 17 properties</summary>
 
-Missing and blank values are omitted. The build user comes from Git configuration,
-while the commit user is the author.
+Missing and blank values are omitted. `git.build.user.*` comes from the build machine's
+Git configuration. `git.commit.user.*` identifies the commit author.
 
 ```properties
 git.branch=main
@@ -238,20 +239,16 @@ git.tags=release/v1,stable
 
 </details>
 
-## Tags and `git describe`
+<details>
+<summary>How tag properties work</summary>
 
-`git.tags` lists local tags pointing to HEAD in alphabetical order, separated by commas.
-It is omitted if HEAD has no tags. Like `git describe --tags HEAD`, the following fields
-use one annotated or lightweight tag on HEAD or an ancestor. Tags ahead of HEAD are ignored.
+- `git.tags` lists all local tags pointing to HEAD in alphabetical order, separated by commas.
+- `git.commit.id.describe` uses one annotated or lightweight tag on HEAD or an ancestor. Tags ahead of HEAD are ignored.
+- `git.closest.tag.name` and `git.closest.tag.commit.count` expose the selected tag and the number of commits since it.
 
-| `git.commit.id.describe` | `git.closest.tag.name` | `git.closest.tag.commit.count` |
-| --- | --- | --- |
-| `v1.0.0-rc1` | `v1.0.0-rc1` | `0` |
-| `v1.0.0-rc1-3-ge2f8a7b` | `v1.0.0-rc1` | `3` |
+Shallow checkouts may lack the history needed to find a reachable tag.
 
-The count is equivalent to `git rev-list <tag>..HEAD --count`. All three fields are absent
-if no tag is reachable, as can happen in shallow clones. Fetch tags before building.
-To skip tag lookups, exclude these three keys and `git.tags`.
+</details>
 
 ## Branch detection on CI
 
@@ -290,8 +287,8 @@ to expose the branch to Gradle. The plugin ignores the `<default>` placeholder.
 
 </details>
 
-To override detection on another CI system, supply a branch name. Missing or blank
-values fall back to automatic detection.
+`branchName` overrides automatic detection with a fixed value or a Gradle provider.
+This example reads a custom CI variable. Missing or blank values fall back to automatic detection.
 
 ```kotlin
 gitProperties {
@@ -321,7 +318,7 @@ addresses, commit messages, the hostname and the sanitised remote URL.
 ## Gradle caching
 
 Gradle can restore `git.properties` across checkouts when the selected metadata matches.
-[Choose only the keys you need](#select-git-properties) to improve cache reuse.
+[Filtering out values](#select-git-properties) that vary between machines can improve cache reuse.
 
 | Property | What can change at the same commit |
 | --- | --- |
@@ -329,7 +326,7 @@ Gradle can restore `git.properties` across checkouts when the selected metadata 
 | `git.build.user.name`, `git.build.user.email` | The runner's Git configuration |
 | `git.branch` | The branch checked out or reported by CI |
 | `git.remote.origin.url` | The URL used to clone the repository |
-| [Tag properties](#tags-and-git-describe) | Local tags and available history |
+| [Tag properties](#available-properties) | Local tags and available history |
 
 For example, if you exclude `git.build.host`, a hostname change alone leaves the
 `generateGitProperties` cache key unchanged. A task that uses `gitProperties.metadata.build.host`
@@ -347,9 +344,8 @@ and `-Dorg.gradle.unsafe.isolated-projects=true` on earlier supported versions.
 
 ### Build cache and runtime classpaths
 
-Changes to `git.properties` can cause `test` to run again. If no task relies on this resource
-on its runtime classpath, enable [runtime classpath normalisation](https://docs.gradle.org/current/userguide/build_cache_concepts.html#normalization)
-in the consuming project.
+Changes to `git.properties` can cause `test` to run again. Gradle's [runtime classpath normalisation](https://docs.gradle.org/current/userguide/build_cache_concepts.html#normalization)
+can prevent these reruns if no task depends on the resource's contents at runtime.
 
 ```kotlin
 normalization {
