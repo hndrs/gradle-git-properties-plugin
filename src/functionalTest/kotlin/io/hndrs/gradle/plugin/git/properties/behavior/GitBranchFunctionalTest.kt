@@ -95,8 +95,8 @@ class GitBranchFunctionalTest : StringSpec({
     }
 
     val branches = mapOf(
-        "feature/github" to mapOf(
-            "GITHUB_ACTIONS" to "true", "GITHUB_HEAD_REF" to "feature/github", "GITHUB_REF_NAME" to "42/merge"
+        "feature/café" to mapOf(
+            "GITHUB_ACTIONS" to "true", "GITHUB_HEAD_REF" to "feature/café", "GITHUB_REF_NAME" to "42/merge"
         ),
         "feature/gitlab" to mapOf(
             "GITLAB_CI" to "true", "CI_MERGE_REQUEST_SOURCE_BRANCH_NAME" to "feature/gitlab",
