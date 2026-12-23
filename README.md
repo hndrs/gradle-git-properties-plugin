@@ -8,7 +8,12 @@
 <p align="center"><strong>Git metadata for your Gradle builds.</strong></p>
 
 <p align="center">
-  <a href="https://plugins.gradle.org/plugin/io.hndrs.git-properties">Plugin Portal</a> ·
+  <a href="https://plugins.gradle.org/plugin/io.hndrs.git-properties"><img src="https://img.shields.io/gradle-plugin-portal/v/io.hndrs.git-properties?style=flat&amp;logo=gradle&amp;logoColor=white&amp;label=Plugin%20Portal" alt="Gradle Plugin Portal"></a>
+  <a href="https://github.com/hndrs/gradle-git-properties-plugin/actions/workflows/hndrs-gradle-check.yml"><img src="https://img.shields.io/github/actions/workflow/status/hndrs/gradle-git-properties-plugin/hndrs-gradle-check.yml?branch=main&amp;style=flat&amp;logo=githubactions&amp;logoColor=white&amp;label=CI" alt="CI"></a>
+  <a href="https://sonarcloud.io/dashboard?id=hndrs_gradle-git-properties-plugin&amp;branch=main"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fsonarcloud.io%2Fapi%2Fmeasures%2Fcomponent%3Fcomponent%3Dhndrs_gradle-git-properties-plugin%26metricKeys%3Dcoverage%26branch%3Dmain&amp;query=%24.component.measures%5B0%5D.value&amp;suffix=%25&amp;label=Coverage&amp;logo=sonar&amp;logoColor=white&amp;color=brightgreen" alt="Coverage"></a>
+</p>
+
+<p align="center">
   <a href="#quick-start">Quick start</a> ·
   <a href="#configuration">Configuration</a> ·
   <a href="#examples">Examples</a> ·
@@ -380,9 +385,3 @@ again without changing the checkout to see `generateGitProperties` stay up to da
 | The closest tag is missing | Fetch the tag and enough history to reach it from HEAD. A shallow clone may lack either. |
 
 </details>
-
----
-
-[![Gradle Plugin Portal](https://img.shields.io/gradle-plugin-portal/v/io.hndrs.git-properties?style=flat&logo=gradle&logoColor=white&label=Plugin%20Portal)](https://plugins.gradle.org/plugin/io.hndrs.git-properties)
-[![CI](https://img.shields.io/github/actions/workflow/status/hndrs/gradle-git-properties-plugin/hndrs-gradle-check.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/hndrs/gradle-git-properties-plugin/actions/workflows/hndrs-gradle-check.yml)
-[![Coverage](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fsonarcloud.io%2Fapi%2Fmeasures%2Fcomponent%3Fcomponent%3Dhndrs_gradle-git-properties-plugin%26metricKeys%3Dcoverage%26branch%3Dmain&query=%24.component.measures%5B0%5D.value&suffix=%25&label=Coverage&logo=sonar&logoColor=white&color=brightgreen)](https://sonarcloud.io/dashboard?id=hndrs_gradle-git-properties-plugin&branch=main)
