@@ -19,7 +19,7 @@ abstract class GitPropertiesExtension @Inject constructor(providers: ProviderFac
     /** Generated file. Defaults to generated/resources/git/git.properties under the build directory. */
     abstract val output: RegularFileProperty
 
-    /** Override CI and local branch detection. The --branch-name option takes precedence. */
+    /** Override CI and local branch detection. Missing or blank values keep automatic detection. */
     abstract val branchName: Property<String>
 
     /** Continue without the generated file if Git metadata cannot be read. Defaults to false. */

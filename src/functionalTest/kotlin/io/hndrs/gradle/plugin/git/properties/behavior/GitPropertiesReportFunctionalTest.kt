@@ -110,44 +110,25 @@ class GitPropertiesReportFunctionalTest : StringSpec({
         }
     }
 
-    "a task override skips an unusable extension provider" {
+    "the report and generated file share the configured branch" {
         withProject {
             initialCommit()
-            configure("""
-                gitProperties {
-                    branchName.set(providers.environmentVariable('BRANCH_OVERRIDE').map {
-                        throw new GradleException('unused extension')
-                    })
-                }
-                tasks.named('generateGitProperties') { branchName.set('release') }
-            """.trimIndent())
-            val env = mapOf("BRANCH_OVERRIDE" to "unused")
-            val result = runner("gitPropertiesReport", environment = env).build()
+            configure("gitProperties { branchName.set('configured') }")
+            val result = runner("gitPropertiesReport", TASK).build()
+            properties()["git.branch"] shouldBe "configured"
             assertSoftly(result.output.replace(Regex(" +"), " ")) {
-                this shouldContain "Branch release"
+                this shouldContain "Branch configured"
                 this shouldContain "Source Configured branch"
             }
         }
     }
 
-    "the command line wins even when the report is requested first" {
-        withProject {
-            initialCommit()
-            configure("gitProperties { branchName.set('configured') }")
-            val result = runner("gitPropertiesReport", TASK, "--branch-name=release").build()
-            properties()["git.branch"] shouldBe "release"
-            assertSoftly(result.output.replace(Regex(" +"), " ")) {
-                this shouldContain "Branch release"
-                this shouldContain "Source --branch-name"
-            }
-        }
-    }
-
-    "a blank command line override leaves the detected branch source intact" {
+    "a blank extension override leaves the detected branch source intact" {
         withProject {
             initialCommit()
             val env = mapOf("GITHUB_ACTIONS" to "true", "GITHUB_HEAD_REF" to "topic")
-            val result = runner(TASK, "--branch-name= ", "gitPropertiesReport", environment = env).build()
+            configure("gitProperties { branchName.set(' ') }")
+            val result = runner(TASK, "gitPropertiesReport", environment = env).build()
             assertSoftly(result.output.replace(Regex(" +"), " ")) {
                 this shouldContain "Branch topic"
                 this shouldContain "Source GitHub Actions (GITHUB_HEAD_REF)"
@@ -155,12 +136,13 @@ class GitPropertiesReportFunctionalTest : StringSpec({
         }
     }
 
-    "uses generation task settings without running generation" {
+    "reads extension settings without realising the generator" {
         withProject {
             val commit = initialCommit()
             configure("""
-                tasks.named('generateGitProperties') {
-                    branchName.set('task-branch')
+                tasks.named('generateGitProperties') { throw new GradleException('generator realised') }
+                gitProperties {
+                    branchName.set('custom-branch')
                     includeKeys.set(['git.branch', 'git.commit.id.abbrev'])
                     excludeKeys.add('git.branch')
                     commitIdAbbrevLength.set(10)
@@ -170,7 +152,7 @@ class GitPropertiesReportFunctionalTest : StringSpec({
             result.task(":$TASK") shouldBe null
             assertSoftly(result.output.replace(Regex(" +"), " ")) {
                 this shouldContain "Source Configured branch"
-                this shouldContain "git.branch excluded task-branch"
+                this shouldContain "git.branch excluded custom-branch"
                 this shouldContain "Commit ${commit.name.take(10)}"
                 this shouldContain "Selected 1 of 17"
             }

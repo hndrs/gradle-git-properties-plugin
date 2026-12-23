@@ -48,8 +48,8 @@ gitProperties {
 }
 ```
 
-Keep only the overrides you need. The `generateGitProperties` task and its
-`--branch-name` and `--continue-on-error` options remain available.
+Keep only the overrides you need. The `generateGitProperties` task still accepts
+`--continue-on-error`.
 
 `GenerateGitPropertiesTask` remains public for typed integrations. If you register
 another instance, set its `dotGitDirectory` and give it a separate `output` file.
@@ -62,6 +62,23 @@ is elsewhere, [select it explicitly](../README.md#select-the-git-repository).
 
 If a Git read fails with `continueOnError` enabled, the generator removes stale
 output. Make sure the application can start without the resource in that case.
+
+### Supply a branch from the command line
+
+The `--branch-name` task option has been removed. To keep supplying a branch on the command line,
+connect a Gradle project property to the extension.
+
+```kotlin
+gitProperties {
+    branchName.set(providers.gradleProperty("gitBranch"))
+}
+```
+
+```bash
+./gradlew generateGitProperties -PgitBranch=feature/login
+```
+
+Without `-PgitBranch`, [automatic branch detection](../README.md#branch-detection-on-ci) applies.
 
 ## Replace direct imports of implementation classes
 

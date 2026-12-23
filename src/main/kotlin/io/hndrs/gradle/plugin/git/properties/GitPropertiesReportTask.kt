@@ -17,7 +17,6 @@ private val escapedCharacters = Regex("""[\\\p{Cc}\p{Zl}\p{Zp}]""")
 internal abstract class GitPropertiesReportTask : DefaultTask() {
     @get:Internal abstract val dotGitDirectory: DirectoryProperty
     @get:Input @get:Optional abstract val branchName: Property<String>
-    @get:Input @get:Optional abstract val branchFromOption: Property<Boolean>
     @get:Input abstract val continueOnError: Property<Boolean>
     @get:Input abstract val includeInResources: Property<Boolean>
     @get:Input abstract val commitIdAbbrevLength: Property<Int>
@@ -45,11 +44,8 @@ internal abstract class GitPropertiesReportTask : DefaultTask() {
         if (snapshot == null) {
             appendLine("  Unavailable")
         } else {
-            val source = if (branchFromOption.getOrElse(false)) {
-                "--branch-name"
-            } else snapshot.branchSource ?: "[unavailable]"
             row("Branch", snapshot.displayValue(GIT_BRANCH))
-            row("Source", source)
+            row("Source", snapshot.branchSource ?: "[unavailable]")
             row("Commit", snapshot.displayValue("git.commit.id.abbrev"))
             row("Closest tag", snapshot.displayValue("git.closest.tag.name", "None"))
             snapshot.values["git.closest.tag.commit.count"]?.let { row("Commits since tag", it) }
