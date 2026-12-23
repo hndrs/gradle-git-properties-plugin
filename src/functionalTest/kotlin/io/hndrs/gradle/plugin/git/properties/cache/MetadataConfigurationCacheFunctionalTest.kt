@@ -11,6 +11,7 @@ import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.file.shouldExist
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import org.gradle.testkit.runner.TaskOutcome.UP_TO_DATE
 import java.io.File
 
@@ -60,17 +61,37 @@ class MetadataConfigurationCacheFunctionalTest : StringSpec({
         }
     }
 
+    "resolving an excluded value during configuration tracks it as a configuration input" {
+        withProject {
+            initialCommit()
+            configure("""
+                gitProperties { excludeKeys.add('git.build.user.name') }
+                println 'Configured for ' + gitProperties.metadata.build.user.name.get()
+            """.trimIndent())
+            git("config", "user.name", "First")
+            runner(TASK, buildCache = false).build().output shouldContain "Configured for First"
+            runner(TASK, buildCache = false).build().assertConfigurationCacheReused(UP_TO_DATE)
+
+            git("config", "user.name", "Second")
+            assertSoftly(runner(TASK, buildCache = false).build()) {
+                output shouldContain "Configured for Second"
+                output shouldNotContain "Configuration cache entry reused"
+                task(":$TASK")?.outcome shouldBe UP_TO_DATE
+            }
+        }
+    }
+
     "reading the author during configuration ignores other commit details" {
         withProject {
             initialCommit()
             configure("println 'Author ' + gitProperties.metadata.commit.user.name.get()")
-            runner("help").build().output shouldContain "Author Developer"
+            runner("help", buildCache = false).build().output shouldContain "Author Developer"
 
             git("commit", "--allow-empty", "--author=Developer <dev@example.org>", "-m", "Next")
-            runner("help").build().output shouldContain "Configuration cache entry reused"
+            runner("help", buildCache = false).build().output shouldContain "Configuration cache entry reused"
 
             git("commit", "--allow-empty", "--author=Another <dev@example.org>", "-m", "New author")
-            runner("help").build().output shouldContain "Author Another"
+            runner("help", buildCache = false).build().output shouldContain "Author Another"
         }
     }
 })
@@ -84,7 +105,7 @@ private fun File.configureClassifier(path: String) {
     resolve("src/main/resources").apply { mkdirs() }.resolve("app.txt").writeText("app")
 }
 
-private fun File.buildJar(classifier: String) = runner("jar").build().also { result ->
+private fun File.buildJar(classifier: String) = runner("jar", buildCache = false).build().also { result ->
     assertSoftly {
         result.task(":$TASK") shouldBe null
         resolve("build/libs/app-$classifier.jar").shouldExist()
