@@ -15,6 +15,20 @@ import org.gradle.testkit.runner.TaskOutcome.UP_TO_DATE
 import java.io.File
 
 class MetadataConfigurationCacheFunctionalTest : StringSpec({
+    "a JAR named with the commit ID follows HEAD and reuses configuration on the next build" {
+        withProject {
+            val first = initialCommit().name.take(7)
+            configureClassifier("commit.idAbbrev")
+            buildJar(first)
+
+            git("commit", "--allow-empty", "-m", "Next")
+            val next = git("rev-parse", "HEAD").take(7)
+            buildJar(next)
+            resolve("build/libs/app-$first.jar").shouldExist()
+            buildJar(next).assertConfigurationCacheReused(UP_TO_DATE, ":jar")
+        }
+    }
+
     "a JAR named with the build email reuses configuration when only the username changes" {
         withProject {
             initialCommit()
