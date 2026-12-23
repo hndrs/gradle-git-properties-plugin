@@ -8,7 +8,8 @@ import org.eclipse.jgit.revwalk.RevCommit
 internal class GitLogPropertiesProvider(
     private val git: Git,
     private val keys: Set<String>,
-    private val abbrevLength: Int = DEFAULT_COMMIT_ID_ABBREV_LENGTH
+    private val abbrevLength: Int = DEFAULT_COMMIT_ID_ABBREV_LENGTH,
+    private val partial: Boolean = false
 ) : GitPropertyProvider {
 
     override fun get(): Map<String, Any?> {
@@ -16,7 +17,9 @@ internal class GitLogPropertiesProvider(
         if (selected.isEmpty()) return emptyMap()
         val commit = git.log().setMaxCount(1).call().firstOrNull() ?: return emptyMap()
         val metadata = CommitMetadata(git, commit, abbrevLength)
-        return selected.mapValues { (_, read) -> metadata.read() }
+        return buildMap {
+            for ((key, read) in selected) readMetadataPart(partial, key) { put(key, metadata.read()) }
+        }
     }
 
     companion object {

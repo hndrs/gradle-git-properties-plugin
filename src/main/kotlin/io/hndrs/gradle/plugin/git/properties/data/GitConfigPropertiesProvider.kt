@@ -7,14 +7,17 @@ import java.net.URISyntaxException
 
 internal class GitConfigPropertiesProvider(
     private val git: Git,
-    private val keys: Set<String>
+    private val keys: Set<String>,
+    private val partial: Boolean = false
 ) : GitPropertyProvider {
 
     override fun get(): Map<String, Any?> {
         val selected = fields.filterKeys { it in keys }
         if (selected.isEmpty()) return emptyMap()
         val config = git.repository.config.also { it.load() }
-        return selected.mapValues { (_, read) -> read(config) }
+        return buildMap {
+            for ((key, read) in selected) readMetadataPart(partial, key) { put(key, read(config)) }
+        }
     }
 
     companion object {

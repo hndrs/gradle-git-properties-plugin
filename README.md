@@ -331,6 +331,31 @@ If both variables are missing or blank, automatic detection still applies.
 The override affects `git.branch` and `gitProperties.metadata.branch`. The commit ID
 always comes from the checked-out commit.
 
+## Inspect Git metadata
+
+Run `./gradlew -q gitPropertiesReport` to see which branch the plugin detected and why.
+For example, a GitHub Actions pull request might show the following output.
+
+```text
+Repository
+  Branch                  feature/login
+  Source                  GitHub Actions (GITHUB_HEAD_REF)
+  Commit                  b8e34c8
+  Closest tag             v1.0.0
+  Commits since tag       26
+```
+
+The report reads the `gitProperties` extension directly without configuring or
+running `generateGitProperties`. It labels a non-blank `branchName` as `Configured branch`.
+
+The report lists all 17 keys. The status column shows whether each key is included
+or excluded. An absent value appears as `[missing]`. If a lookup fails, the affected
+values appear as `[unavailable]`. Use `--debug` for details about failed lookups.
+
+Before running this task in CI, check who can read the logs. The report prints
+commit messages, names, email addresses, the build hostname and the sanitised
+remote URL, even when you exclude those keys from the file.
+
 ## Gradle caching
 
 ### Choosing cache-friendly inputs

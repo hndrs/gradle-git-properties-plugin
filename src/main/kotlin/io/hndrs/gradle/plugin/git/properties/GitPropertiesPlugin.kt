@@ -15,6 +15,20 @@ class GitPropertiesPlugin : Plugin<Project> {
         extension.includeInResources.convention(true)
         extension.commitIdAbbrevLength.convention(DEFAULT_COMMIT_ID_ABBREV_LENGTH)
 
+        target.tasks.register("gitPropertiesReport", GitPropertiesReportTask::class.java) {
+            group = "help"
+            description = "Displays Git metadata, branch detection and property selection."
+            dotGitDirectory.set(extension.dotGitDirectory)
+            branchName.set(extension.branchName)
+            continueOnError.set(extension.continueOnError)
+            includeInResources.set(extension.includeInResources)
+            commitIdAbbrevLength.set(extension.commitIdAbbrevLength)
+            includeKeys.set(extension.includeKeys)
+            excludeKeys.set(extension.excludeKeys)
+
+            listOf(dotGitDirectory, branchName, continueOnError, includeInResources, commitIdAbbrevLength, includeKeys, excludeKeys)
+                .forEach { it.disallowChanges() }
+        }
         val generate = target.tasks.register("generateGitProperties", GenerateGitPropertiesTask::class.java) {
             group = BasePlugin.BUILD_GROUP
             val values = target.providers.of(GitPropertiesSource::class.java) {

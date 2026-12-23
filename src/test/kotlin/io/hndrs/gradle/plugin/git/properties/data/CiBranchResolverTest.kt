@@ -5,32 +5,37 @@ import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 
 class CiBranchResolverTest : StringSpec({
-    val environment = mapOf(
+    val ciVariables = mapOf(
         "GITLAB_CI" to "true", "CI_COMMIT_REF_NAME" to "gitlab",
         "GITHUB_ACTIONS" to "true", "GITHUB_REF_NAME" to "github"
     )
 
+    val environment = Environment(ciVariables::get)
+
     "the first enabled strategy with a branch wins in the supplied order" {
-        CiBranchResolver().resolve(environment::get) shouldBe "gitlab"
-        CiBranchResolver(listOf(GitHubActions, GitLab)).resolve(environment::get) shouldBe "github"
+        CiBranchResolver(environment).resolve() shouldBe
+            ResolvedBranch("gitlab", "GitLab CI (CI_COMMIT_REF_NAME)")
+        CiBranchResolver(environment, listOf(GitHubActions, GitLab)).resolve() shouldBe
+            ResolvedBranch("github", "GitHub Actions (GITHUB_REF_NAME)")
     }
 
     "an empty strategy list disables detection" {
-        CiBranchResolver(emptyList()).resolve(environment::get) shouldBe null
+        CiBranchResolver(environment, emptyList()).resolve() shouldBe null
     }
 
     "a reused resolver reads the current environment and skips missing branches" {
-        val resolver = CiBranchResolver(listOf(GitLab, GitHubActions))
-        val changed = environment + ("CI_COMMIT_REF_NAME" to " ")
+        val current = ciVariables.toMutableMap()
+        val resolver = CiBranchResolver(Environment(current::get))
 
         assertSoftly(resolver) {
-            resolve(environment::get) shouldBe "gitlab"
-            resolve(changed::get) shouldBe "github"
+            resolve() shouldBe ResolvedBranch("gitlab", "GitLab CI (CI_COMMIT_REF_NAME)")
+            current["CI_COMMIT_REF_NAME"] = " "
+            resolve() shouldBe ResolvedBranch("github", "GitHub Actions (GITHUB_REF_NAME)")
         }
     }
 
     fun resolve(vararg variables: Pair<String, String>): String? =
-        CiBranchResolver().resolve(mapOf(*variables)::get)
+        CiBranchResolver(Environment(mapOf(*variables)::get)).resolve()?.name
 
     "generic CI uses the GitHub pull request head ref" {
         resolve("CI" to "true", "GITHUB_HEAD_REF" to "head-ref-main") shouldBe "head-ref-main"

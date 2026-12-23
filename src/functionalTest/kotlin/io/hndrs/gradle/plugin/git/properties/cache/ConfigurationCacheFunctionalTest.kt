@@ -22,6 +22,55 @@ import java.io.File
 import java.util.zip.ZipFile
 
 class ConfigurationCacheFunctionalTest : StringSpec({
+    "the report runs the branch producer on cache reuse without scheduling generation" {
+        withProject {
+            initialCommit()
+            configure("""
+                abstract class WriteBranch extends DefaultTask {
+                    @OutputFile abstract RegularFileProperty getBranchFile()
+                    @TaskAction void writeBranch() { branchFile.get().asFile.text = 'from-file' }
+                }
+                def producer = tasks.register('writeBranch', WriteBranch) {
+                    branchFile.set(layout.buildDirectory.file('branch.txt'))
+                }
+                gitProperties {
+                    branchName.set(producer.flatMap { it.branchFile }.map { it.asFile.text })
+                }
+            """.trimIndent())
+            runner("gitPropertiesReport", buildCache = false).build().output shouldContain "from-file"
+            resolve("build/branch.txt").writeText("stale")
+            val result = runner("gitPropertiesReport", buildCache = false).build()
+            assertSoftly(result) {
+                output shouldContain "Configuration cache entry reused"
+                output shouldContain "from-file"
+                task(":writeBranch")?.outcome shouldBe SUCCESS
+                task(":$TASK") shouldBe null
+            }
+        }
+    }
+
+    "the report refreshes the branch source and commit when reusing the configuration cache" {
+        withProject {
+            repository().use { git ->
+                git.commitChange()
+                val github = mapOf("GITHUB_ACTIONS" to "true", "GITHUB_HEAD_REF" to "feature/login")
+                runner("gitPropertiesReport", environment = github, buildCache = false).build().output shouldContain
+                    "GitHub Actions (GITHUB_HEAD_REF)"
+
+                val next = git.commitChange()
+                val azure = mapOf("TF_BUILD" to "True", "BUILD_SOURCEBRANCH" to "refs/heads/feature/login")
+                val result = runner("gitPropertiesReport", environment = azure, buildCache = false).build()
+                assertSoftly(result.output) {
+                    this shouldContain "Configuration cache entry reused"
+                    this shouldContain "Azure Pipelines (BUILD_SOURCEBRANCH)"
+                    this shouldContain "feature/login"
+                    this shouldContain next.name.take(7)
+                }
+                resolve(GENERATED).shouldNotExist()
+            }
+        }
+    }
+
     "CI branch changes refresh the file without reconfiguring the build" {
         withProject {
             initialCommit()
