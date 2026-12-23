@@ -15,15 +15,34 @@ class GitPropertiesPlugin : Plugin<Project> {
         extension.includeInResources.convention(true)
         extension.commitIdAbbrevLength.convention(DEFAULT_COMMIT_ID_ABBREV_LENGTH)
 
-        val generate = target.tasks.register("generateGitProperties", GenerateGitPropertiesTask::class.java) {
-            group = BasePlugin.BUILD_GROUP
+        target.tasks.register("gitPropertiesReport", GitPropertiesReportTask::class.java) {
+            group = "help"
+            description = "Displays Git metadata, branch detection and property selection."
             dotGitDirectory.set(extension.dotGitDirectory)
-            output.set(extension.output)
             branchName.set(extension.branchName)
             continueOnError.set(extension.continueOnError)
+            includeInResources.set(extension.includeInResources)
             commitIdAbbrevLength.set(extension.commitIdAbbrevLength)
             includeKeys.set(extension.includeKeys)
             excludeKeys.set(extension.excludeKeys)
+
+            listOf(dotGitDirectory, branchName, continueOnError, includeInResources, commitIdAbbrevLength, includeKeys, excludeKeys)
+                .forEach { it.disallowChanges() }
+        }
+        val generate = target.tasks.register("generateGitProperties", GenerateGitPropertiesTask::class.java) {
+            group = BasePlugin.BUILD_GROUP
+            val values = target.providers.of(GitPropertiesSource::class.java) {
+                parameters.directory.set(extension.dotGitDirectory)
+                parameters.branch.set(extension.branchName)
+                parameters.commitIdAbbrevLength.set(extension.commitIdAbbrevLength)
+                parameters.includeKeys.set(extension.includeKeys)
+                parameters.excludeKeys.set(extension.excludeKeys)
+                parameters.continueOnError.set(extension.continueOnError)
+            }
+            contents.set(values.map(::renderProperties))
+            contents.disallowChanges()
+            output.set(extension.output)
+            output.disallowChanges()
         }
         target.plugins.withType(JavaPlugin::class.java) {
             val output = generate.flatMap { it.output }

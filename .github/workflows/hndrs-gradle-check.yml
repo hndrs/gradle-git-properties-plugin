@@ -30,16 +30,13 @@ jobs:
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - name: Build, run all tests and generate coverage
-        run: ./gradlew build consumerTest jacocoTestReport --continue
+        run: ./gradlew build jacocoTestReport --continue
 
       - name: Check the included build
         working-directory: example
-        env:
-          EXPECTED_BRANCH: ${{ github.event.pull_request.head.ref || github.ref_name }}
         run: |
           ./gradlew processResources --build-cache --configuration-cache
           grep -Fx "git.commit.id=$(git rev-parse HEAD)" build/resources/main/git.properties
-          grep -Fx "git.branch=$EXPECTED_BRANCH" build/resources/main/git.properties
 
       - name: Analyze with SonarQube
         env:

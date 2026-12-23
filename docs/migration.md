@@ -1,31 +1,23 @@
 # Migrating from 1.0.0 to 2.0.0
 
-Version 2.0.0 raises the minimum Gradle version to 8.14.9 and changes the default
-output path of `generateGitProperties`. Upgrade the Gradle wrapper first and run
-Gradle on Java 17 or later. Keep the plugin ID `io.hndrs.git-properties` and
-change its version to `2.0.0`.
+Upgrade to Gradle 8.14.9 or later and run it on Java 17 or later.
+Set the version of `io.hndrs.git-properties` to `2.0.0`.
 
 ## Check how you read the file
 
-If your Java application reads `git.properties` from the classpath, keep that code.
-The resource stays at the root of the JAR. Scripts that read the generated file
-directly may need to change.
+The resource stays at the root of the JAR. The generator now writes to
+`build/generated/resources/git/git.properties`. In Java projects, `processResources`
+copies it to `build/resources/main/git.properties`. Both paths follow your build directory.
 
 | Your build | What to do |
 | --- | --- |
 | Runs `classes`, `jar` or `build` with the Java plugin | Keep the same command. Gradle generates and copies the resource automatically. |
-| Runs `generateGitProperties` and reads `build/resources/main/git.properties` | Run `processResources` to keep that path, or read the task output shown below. |
+| Runs `generateGitProperties` and reads `build/resources/main/git.properties` | Run `processResources` to keep that path, or read the generated file directly. |
 | Copies the generated file into main resources manually | Remove the extra copy. Two inputs named `git.properties` can cause a duplicate resource error. |
 | Sets `output` inside `build/resources/main` | Remove the override or choose a separate directory so each task owns its output. |
 | Generates metadata without the Java plugin | Run `generateGitProperties` directly or wire its output into the task that needs it. |
 
-In 1.0.0, `classes` depended directly on `generateGitProperties`. The generator and
-`processResources` could write to the same directory. Now the generator writes to
-`build/generated/resources/git/git.properties`, and `processResources` copies it to
-`build/resources/main/git.properties`. Both paths follow the project's build directory.
-
-If another task needs the generated file, pass the task provider so Gradle can infer
-the dependency. This example in `build.gradle.kts` collects the file in `build/metadata`.
+To use the file in another task, pass the task provider so Gradle infers the dependency.
 
 ```kotlin
 tasks.register<Copy>("collectGitProperties") {
@@ -36,8 +28,8 @@ tasks.register<Copy>("collectGitProperties") {
 
 ## Configure the extension
 
-The [`gitProperties` extension](../README.md#configuration) now exposes all settings.
-You can move existing task settings into this block and remove the task class import.
+Move settings from `tasks.generateGitProperties` to the [extension](../README.md#configuration).
+Keep only the overrides you need.
 
 ```kotlin
 gitProperties {
@@ -48,40 +40,44 @@ gitProperties {
 }
 ```
 
-Keep only the overrides you need. The `generateGitProperties` task and its
-`--branch-name` and `--continue-on-error` options remain available.
+- Replace `--continue-on-error` with `continueOnError.set(true)`. A failed Git read now removes
+  stale output and leaves affected metadata providers without a value.
+- Remove imports of the internal `GenerateGitPropertiesTask`. Use `tasks.named("generateGitProperties")`
+  and a `Copy` task for each extra destination.
+- Subprojects share the Gradle root's checkout by default. For different settings, configure
+  each subproject separately and [select its repository](../README.md#select-the-git-repository) if needed.
 
-`GenerateGitPropertiesTask` remains public for typed integrations. If you register
-another instance, set its `dotGitDirectory` and give it a separate `output` file.
-It defaults to a seven-character commit ID prefix and fails on Git read errors.
-Only the built-in task inherits settings from the extension.
+### Supply a branch from the command line
 
-By default, each subproject reads
-`.git` from the Gradle root and writes to its own build directory. If the Git root
-is elsewhere, [select it explicitly](../README.md#select-the-git-repository).
+Replace the removed `--branch-name` option with a Gradle project property.
 
-If a Git read fails with `continueOnError` enabled, the generator removes stale
-output. Make sure the application can start without the resource in that case.
+```kotlin
+gitProperties {
+    branchName.set(providers.gradleProperty("gitBranch"))
+}
+```
+
+```bash
+./gradlew generateGitProperties -PgitBranch=feature/login
+```
+
+Without `-PgitBranch`, [automatic branch detection](../README.md#branch-detection-on-ci) applies.
 
 ## Replace direct imports of implementation classes
 
-If you only configure the plugin through Gradle, no changes are needed for this step.
-Build logic that imported classes from `io.hndrs.gradle.plugin.git.properties.data`
-should use the [metadata providers](../README.md#use-git-metadata-in-gradle-tasks).
-For example, use `gitProperties.metadata.commit.id` to supply a commit ID to another task.
+Replace imports from `io.hndrs.gradle.plugin.git.properties.data` with
+[metadata providers](../README.md#access-git-metadata-in-your-build) such as `gitProperties.metadata.commit.id`.
 
-If you used `PropertiesFileWriter` or `String.escapeLF()` to create `git.properties`,
-use `generateGitProperties` and select the fields with `includeKeys` or `excludeKeys`.
-The task escapes values for Java's `Properties` format.
+If you used `PropertiesFileWriter` or `String.escapeLF()`, use `generateGitProperties`
+to write and escape the selected values.
 
 ## Review what you publish
 
-The default file can now contain [tag names, a tag-based identifier and a commit count](../README.md#git-tags).
+The default file can now contain [tag names, a tag-based identifier and a commit count](../README.md#available-properties).
 CI branch detection also covers more providers. If consumers expect an exact set
 of fields, [select those keys](../README.md#select-git-properties) before publishing.
 
-Gradle now tracks the rendered metadata as the task input. A change to Git's internal
-files alone can leave generation up to date. A tag change or a different build user
-can change the output even when the commit stays the same.
+Gradle now tracks the generated content instead of the files inside `.git`.
+Tags and build users can change even at the same commit.
 
 [Configuration](../README.md#configuration) · [Changelog](../CHANGELOG.md) · [README](../README.md)

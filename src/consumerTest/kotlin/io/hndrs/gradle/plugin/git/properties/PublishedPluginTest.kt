@@ -14,22 +14,24 @@ import org.gradle.testkit.runner.TaskOutcome.UP_TO_DATE
 import java.io.File
 
 class PublishedPluginTest : StringSpec({
-    "Kotlin DSL exposes the published task type and its generated accessor" {
+    "Kotlin DSL can consume the generator output by task name" {
         val root = tempdir()
         val commit = root.prepareConsumer("build.gradle.kts")
         root.resolve("build.gradle.kts").appendText("\n" + """
-            gitProperties { includeKeys.addAll("git.branch", "git.commit.id.abbrev") }
-            tasks.named<io.hndrs.gradle.plugin.git.properties.GenerateGitPropertiesTask>("generateGitProperties") {
+            gitProperties {
+                includeKeys.addAll("git.branch", "git.commit.id.abbrev")
                 branchName.set("release")
-            }
-            tasks.generateGitProperties.configure {
                 commitIdAbbrevLength.set(12)
+            }
+            tasks.register<Copy>("collectGitProperties") {
+                from(tasks.named("generateGitProperties"))
+                into(layout.buildDirectory.dir("collected"))
             }
         """.trimIndent())
 
-        root.consumerRunner().build()
+        root.consumerRunner().withTestBuildArguments("collectGitProperties").build()
 
-        root.resolve("build/resources/main/git.properties").readLines() shouldBe listOf(
+        root.resolve("build/collected/git.properties").readLines() shouldBe listOf(
             "git.branch=release", "git.commit.id.abbrev=${commit.take(12)}"
         )
     }

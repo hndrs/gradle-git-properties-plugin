@@ -22,6 +22,55 @@ import java.io.File
 import java.util.zip.ZipFile
 
 class ConfigurationCacheFunctionalTest : StringSpec({
+    "the report runs the branch producer on cache reuse without scheduling generation" {
+        withProject {
+            initialCommit()
+            configure("""
+                abstract class WriteBranch extends DefaultTask {
+                    @OutputFile abstract RegularFileProperty getBranchFile()
+                    @TaskAction void writeBranch() { branchFile.get().asFile.text = 'from-file' }
+                }
+                def producer = tasks.register('writeBranch', WriteBranch) {
+                    branchFile.set(layout.buildDirectory.file('branch.txt'))
+                }
+                gitProperties {
+                    branchName.set(producer.flatMap { it.branchFile }.map { it.asFile.text })
+                }
+            """.trimIndent())
+            runner("gitPropertiesReport", buildCache = false).build().output shouldContain "from-file"
+            resolve("build/branch.txt").writeText("stale")
+            val result = runner("gitPropertiesReport", buildCache = false).build()
+            assertSoftly(result) {
+                output shouldContain "Configuration cache entry reused"
+                output shouldContain "from-file"
+                task(":writeBranch")?.outcome shouldBe SUCCESS
+                task(":$TASK") shouldBe null
+            }
+        }
+    }
+
+    "the report refreshes the branch source and commit when reusing the configuration cache" {
+        withProject {
+            repository().use { git ->
+                git.commitChange()
+                val github = mapOf("GITHUB_ACTIONS" to "true", "GITHUB_HEAD_REF" to "feature/login")
+                runner("gitPropertiesReport", environment = github, buildCache = false).build().output shouldContain
+                    "GitHub Actions (GITHUB_HEAD_REF)"
+
+                val next = git.commitChange()
+                val azure = mapOf("TF_BUILD" to "True", "BUILD_SOURCEBRANCH" to "refs/heads/feature/login")
+                val result = runner("gitPropertiesReport", environment = azure, buildCache = false).build()
+                assertSoftly(result.output) {
+                    this shouldContain "Configuration cache entry reused"
+                    this shouldContain "Azure Pipelines (BUILD_SOURCEBRANCH)"
+                    this shouldContain "feature/login"
+                    this shouldContain next.name.take(7)
+                }
+                resolve(GENERATED).shouldNotExist()
+            }
+        }
+    }
+
     "CI branch changes refresh the file without reconfiguring the build" {
         withProject {
             initialCommit()
@@ -37,10 +86,11 @@ class ConfigurationCacheFunctionalTest : StringSpec({
 
     "a branch override stays up to date when the CI branch changes" {
         withProject {
+            configure("gitProperties { branchName.set('release') }")
             initialCommit()
             val ci = mapOf("GITLAB_CI" to "true", "CI_COMMIT_REF_NAME" to "feature")
-            runner(TASK, "--branch-name=release", environment = ci, buildCache = false).build()
-            val local = runner(TASK, "--branch-name=release", buildCache = false).build()
+            runner(TASK, environment = ci, buildCache = false).build()
+            val local = runner(TASK, buildCache = false).build()
             local.assertConfigurationCacheReused(UP_TO_DATE)
             properties()["git.branch"] shouldBe "release"
         }
@@ -154,11 +204,12 @@ class ConfigurationCacheFunctionalTest : StringSpec({
     "a missing checkout fails by default and recovers after a skipped generation" {
         withProject {
             runner(TASK, buildCache = false).buildAndFail().output shouldContain "Cannot read Git metadata"
-            runner(TASK, "--continue-on-error", buildCache = false).build()
+            configure("gitProperties { continueOnError.set(true) }")
+            runner(TASK, buildCache = false).build()
             resolve(GENERATED).shouldNotExist()
 
             val commit = initialCommit()
-            val recovered = runner(TASK, "--continue-on-error", buildCache = false).build()
+            val recovered = runner(TASK, buildCache = false).build()
             recovered.assertConfigurationCacheReused(SUCCESS)
             properties()["git.commit.id"] shouldBe commit.name
         }

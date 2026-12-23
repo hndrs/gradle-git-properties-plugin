@@ -17,7 +17,7 @@ import org.gradle.testkit.runner.TaskOutcome.FROM_CACHE
 import org.gradle.testkit.runner.TaskOutcome.SUCCESS
 import org.gradle.testkit.runner.TaskOutcome.UP_TO_DATE
 
-class MetadataCacheFunctionalTest : StringSpec({
+class MetadataBuildCacheFunctionalTest : StringSpec({
     withData(mapOf(
         "unused metadata does not track an excluded build user" to "",
         "referencing a provider without resolving it does not track an excluded build user" to
@@ -91,26 +91,6 @@ class MetadataCacheFunctionalTest : StringSpec({
             }
             name.readText() shouldBe "Third"
             resource.readText() shouldBe original
-        }
-    }
-
-    "resolving an excluded value during configuration tracks it as a configuration input" {
-        withProject {
-            initialCommit()
-            configure("""
-                gitProperties { excludeKeys.add('git.build.user.name') }
-                println 'Configured for ' + gitProperties.metadata.build.user.name.get()
-            """.trimIndent())
-            git("config", "user.name", "First")
-            runner(TASK).build().output shouldContain "Configured for First"
-            runner(TASK).build().assertConfigurationCacheReused(UP_TO_DATE)
-
-            git("config", "user.name", "Second")
-            assertSoftly(runner(TASK).build()) {
-                output shouldContain "Configured for Second"
-                output shouldNotContain "Configuration cache entry reused"
-                task(":$TASK")?.outcome shouldBe UP_TO_DATE
-            }
         }
     }
 

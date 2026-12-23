@@ -113,8 +113,6 @@ val functionalTestTask = tasks.register<Test>("functionalTest") {
     configureTestKit(functionalTest)
 }
 
-tasks.check { dependsOn(functionalTestTask) }
-
 val pluginRepository = layout.buildDirectory.dir("test-plugin-repository")
 publishing.repositories.maven {
     name = "testPlugin"
@@ -128,14 +126,19 @@ tasks.withType<PublishToMavenRepository>().configureEach {
     if (name.endsWith("ToTestPluginRepository")) dependsOn(cleanPluginRepository)
 }
 
-tasks.register<Test>("consumerTest") {
+val consumerTestTask = tasks.register<Test>("consumerTest") {
     configureTestKit(consumerTest)
     description = "Resolve the locally published plugin from standalone Kotlin and Groovy builds."
     dependsOn("publishAllPublicationsToTestPluginRepository")
-    inputs.dir(pluginRepository)
+    // Consumers resolve an exact version. Maven rewrites the version index timestamp on every publication.
+    inputs.files(fileTree(pluginRepository) { exclude("**/maven-metadata.xml*") })
+        .withPropertyName("publishedPlugin")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty("pluginRepository", pluginRepository.get().asFile.absolutePath)
     systemProperty("pluginVersion", project.version.toString())
 }
+
+tasks.check { dependsOn(functionalTestTask, consumerTestTask) }
 
 jacoco {
     toolVersion = libs.versions.jacoco.get()

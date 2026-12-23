@@ -14,9 +14,10 @@ import org.gradle.api.provider.Property
 import org.gradle.api.provider.SetProperty
 import org.gradle.api.provider.ValueSource
 import org.gradle.api.provider.ValueSourceParameters
+import java.io.File
 import java.time.Instant
 
-private val supportedKeys = GitLogPropertiesProvider.supportedKeys + GitConfigPropertiesProvider.supportedKeys +
+internal val supportedKeys = GitLogPropertiesProvider.supportedKeys + GitConfigPropertiesProvider.supportedKeys +
     GitBranchPropertiesProvider.GIT_BRANCH + BuildHostPropertiesProvider.GIT_BUILD_HOST
 
 internal abstract class GitPropertiesSource : ValueSource<Map<String, Any?>, GitPropertiesSource.Parameters> {
@@ -29,45 +30,65 @@ internal abstract class GitPropertiesSource : ValueSource<Map<String, Any?>, Git
         val continueOnError: Property<Boolean>
     }
 
-    private fun selectedKeys(): Set<String> {
-        val included = parameters.includeKeys.get()
-        val excluded = parameters.excludeKeys.get()
-        val unknown = (included + excluded) - supportedKeys
-        require(unknown.isEmpty()) { "Unknown git.properties keys: ${unknown.sorted().joinToString()}" }
-        return included.ifEmpty { supportedKeys } - excluded
-    }
-
     override fun obtain(): Map<String, Any?>? {
-        val length = parameters.commitIdAbbrevLength.get()
-        require(length in 2..40) { "commitIdAbbrevLength must be between 2 and 40, got $length" }
-        val keys = selectedKeys()
+        val length = validatedAbbrevLength(parameters.commitIdAbbrevLength.get())
+        val keys = selectedKeys(parameters.includeKeys.get(), parameters.excludeKeys.get())
         if (keys.isEmpty()) return emptyMap()
 
-        val directory = parameters.directory.get().asFile
-        // JGit follows a worktree or submodule's .git pointer when opened from its parent.
-        val location = if (directory.name == ".git" && directory.isFile) directory.parentFile else directory
-        return try {
-            Git.open(location).use { git ->
-                val providers = buildSet<GitPropertyProvider> {
-                    if (GitBranchPropertiesProvider.GIT_BRANCH in keys) {
-                        add(GitBranchPropertiesProvider(git, parameters.branch.orNull))
-                    }
-                    add(GitConfigPropertiesProvider(git, keys))
-                    add(GitLogPropertiesProvider(git, keys, length))
-                    if (BuildHostPropertiesProvider.GIT_BUILD_HOST in keys) {
-                        add(BuildHostPropertiesProvider())
-                    }
-                }
-                // Gradle 9.0 cannot serialise Instant in a configuration cache value source.
-                GitPropertiesProviderChain(providers).get().mapValues { (_, value) ->
-                    if (value is Instant) value.toString() else value
-                }
+        return readGit(parameters.directory.get().asFile, parameters.continueOnError.get()) { git ->
+            val branch = if (GitBranchPropertiesProvider.GIT_BRANCH in keys) parameters.branch.orNull else null
+            val metadata = collectMetadata(git, keys, length, branch)
+            // Gradle 9.0 cannot serialise Instant in a configuration cache value source.
+            metadata.values.mapValues { (_, value) ->
+                if (value is Instant) value.toString() else value
             }
-        } catch (failure: Exception) {
-            val message = "Cannot read Git metadata at $directory. Check dotGitDirectory and ensure HEAD has a commit."
-            if (!parameters.continueOnError.get()) throw GradleException(message, failure)
-            Logging.getLogger(javaClass).warn("$message Skipping Git metadata.")
-            null
         }
     }
+}
+
+internal fun validatedAbbrevLength(length: Int): Int {
+    require(length in 2..40) { "commitIdAbbrevLength must be between 2 and 40, got $length" }
+    return length
+}
+
+internal fun selectedKeys(included: Set<String>, excluded: Set<String>): Set<String> {
+    val unknown = (included + excluded) - supportedKeys
+    require(unknown.isEmpty()) { "Unknown git.properties keys: ${unknown.sorted().joinToString()}" }
+    return included.ifEmpty { supportedKeys } - excluded
+}
+
+internal fun <T> readGit(directory: File, continueOnError: Boolean, read: (Git) -> T): T? {
+    // JGit follows a worktree or submodule's .git pointer when opened from its parent.
+    val location = if (directory.name == ".git" && directory.isFile) directory.parentFile else directory
+    return try {
+        Git.open(location).use(read)
+    } catch (failure: Exception) {
+        val message = "Cannot read Git metadata at $directory. Check dotGitDirectory and ensure HEAD has a commit."
+        if (!continueOnError) throw GradleException(message, failure)
+        Logging.getLogger(GitPropertiesSource::class.java).warn("$message Skipping Git metadata.")
+        null
+    }
+}
+
+internal class GitSnapshot(val values: Map<String, Any?>, val branchSource: String?)
+
+internal fun collectMetadata(
+    git: Git,
+    keys: Set<String>,
+    length: Int,
+    branch: String?,
+    partial: Boolean = false
+): GitSnapshot {
+    val branchProvider = if (GitBranchPropertiesProvider.GIT_BRANCH in keys) {
+        GitBranchPropertiesProvider(git, branch)
+    } else null
+    val providers = buildSet<GitPropertyProvider> {
+        branchProvider?.let { add(it) }
+        add(GitConfigPropertiesProvider(git, keys, partial))
+        add(GitLogPropertiesProvider(git, keys, length, partial))
+        if (BuildHostPropertiesProvider.GIT_BUILD_HOST in keys) add(BuildHostPropertiesProvider())
+    }
+    val values = GitPropertiesProviderChain(providers, partial).get()
+    val source = if (GitBranchPropertiesProvider.GIT_BRANCH in values) branchProvider?.resolved?.source else null
+    return GitSnapshot(values, source)
 }

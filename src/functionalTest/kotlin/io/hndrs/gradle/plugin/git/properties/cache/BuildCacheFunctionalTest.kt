@@ -23,6 +23,50 @@ import java.io.File
 import java.util.zip.ZipFile
 
 class BuildCacheFunctionalTest : StringSpec({
+    "a separate checkout restores identical Git properties from a shared build cache" {
+        withProject {
+            val first = this
+            val commit = initialCommit()
+            val selection = "gitProperties { includeKeys.add('git.commit.id') }"
+            configure(selection)
+            runner(TASK).build().task(":$TASK")?.outcome shouldBe SUCCESS
+            val expected = resolve(GENERATED).readBytes()
+            val cache = resolve("cache").toURI()
+
+            withProject {
+                git("clone", "--quiet", "--no-local", first.absolutePath, "checkout")
+                resolve("settings.gradle").appendText("\nbuildCache { local { directory = file(uri('$cache')) } }\n")
+                configure("""
+                    $selection
+                    gitProperties { dotGitDirectory.set(layout.projectDirectory.dir('checkout/.git')) }
+                """.trimIndent())
+
+                runner(TASK).build().task(":$TASK")?.outcome shouldBe FROM_CACHE
+                properties()["git.commit.id"] shouldBe commit.name
+                resolve(GENERATED).readBytes() shouldBe expected
+            }
+        }
+    }
+
+    "changing the branch override preserves cached output when only the commit ID is selected" {
+        withProject {
+            val commit = initialCommit()
+            configure("""
+                gitProperties {
+                    branchName.set(providers.environmentVariable('BRANCH_OVERRIDE'))
+                    includeKeys.add('git.commit.id')
+                }
+            """.trimIndent())
+            fun build(branch: String) = runner(TASK, environment = mapOf("BRANCH_OVERRIDE" to branch)).build()
+
+            build("feature/one").task(":$TASK")?.outcome shouldBe SUCCESS
+            build("feature/two").assertConfigurationCacheReused(UP_TO_DATE)
+            resolve(GENERATED).delete()
+            build("feature/three").assertConfigurationCacheReused(FROM_CACHE)
+            properties().toMap() shouldBe mapOf("git.commit.id" to commit.name)
+        }
+    }
+
     "a new commit invalidates restored Git properties" {
         withProject {
             repository().use { git ->

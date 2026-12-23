@@ -1,6 +1,7 @@
 # Running the tests
 
-Run `./gradlew test functionalTest consumerTest` for the full suite.
+Run `./gradlew check` for the unit, functional and consumer tests. The consumer tests
+resolve the plugin from a temporary Maven repository under `build/`.
 
 | What to check | Command |
 | --- | --- |
@@ -8,7 +9,8 @@ Run `./gradlew test functionalTest consumerTest` for the full suite.
 | Plugin behaviour in real Gradle builds | `./gradlew functionalTest --tests '*.behavior.*'` |
 | All cache and up-to-date scenarios | `./gradlew functionalTest --tests '*.cache.*'` |
 | Configuration cache reuse | `./gradlew functionalTest --tests '*ConfigurationCacheFunctionalTest'` |
-| Build cache restoration, including tags | `./gradlew functionalTest --tests '*BuildCacheFunctionalTest'` |
+| Build cache restoration across checkouts, tags, metadata consumers and subprojects | `./gradlew functionalTest --tests '*BuildCacheFunctionalTest'` |
+| Metadata providers with either cache | `./gradlew functionalTest --tests '*Metadata*CacheFunctionalTest'` |
 | Parallel subprojects with distinct settings | `./gradlew functionalTest --tests '*IsolatedProjectsBuildCacheFunctionalTest'` |
 | Up-to-date checks | `./gradlew functionalTest --tests '*UpToDateFunctionalTest'` |
 | Published plugin in Kotlin and Groovy builds | `./gradlew consumerTest` |
@@ -22,8 +24,10 @@ Run `./gradlew test functionalTest consumerTest` for the full suite.
 - **Up-to-date** checks that Gradle keeps the existing output (`UP_TO_DATE`) when a
   change does not affect the selected properties.
 
-The configuration cache and up-to-date suites disable the build cache. Tests that
-also restore outputs live in the build cache suites.
+Choose the suite by what the test needs to prove. Tests that restore outputs belong
+in `*BuildCacheFunctionalTest`, even when they also check configuration cache reuse.
+Use `*ConfigurationCacheFunctionalTest` for configuration reuse or invalidation and
+`*UpToDateFunctionalTest` for local output checks. Both disable the build cache.
 
 ## Gradle compatibility
 
