@@ -17,13 +17,18 @@ class GitPropertiesPlugin : Plugin<Project> {
 
         val generate = target.tasks.register("generateGitProperties", GenerateGitPropertiesTask::class.java) {
             group = BasePlugin.BUILD_GROUP
-            dotGitDirectory.set(extension.dotGitDirectory)
+            val values = target.providers.of(GitPropertiesSource::class.java) {
+                parameters.directory.set(extension.dotGitDirectory)
+                parameters.branch.set(extension.branchName)
+                parameters.commitIdAbbrevLength.set(extension.commitIdAbbrevLength)
+                parameters.includeKeys.set(extension.includeKeys)
+                parameters.excludeKeys.set(extension.excludeKeys)
+                parameters.continueOnError.set(extension.continueOnError)
+            }
+            contents.set(values.map(::renderProperties))
+            contents.disallowChanges()
             output.set(extension.output)
-            branchName.set(extension.branchName)
-            continueOnError.set(extension.continueOnError)
-            commitIdAbbrevLength.set(extension.commitIdAbbrevLength)
-            includeKeys.set(extension.includeKeys)
-            excludeKeys.set(extension.excludeKeys)
+            output.disallowChanges()
         }
         target.plugins.withType(JavaPlugin::class.java) {
             val output = generate.flatMap { it.output }

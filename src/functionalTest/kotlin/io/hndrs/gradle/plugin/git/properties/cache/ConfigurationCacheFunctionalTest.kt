@@ -155,11 +155,12 @@ class ConfigurationCacheFunctionalTest : StringSpec({
     "a missing checkout fails by default and recovers after a skipped generation" {
         withProject {
             runner(TASK, buildCache = false).buildAndFail().output shouldContain "Cannot read Git metadata"
-            runner(TASK, "--continue-on-error", buildCache = false).build()
+            configure("gitProperties { continueOnError.set(true) }")
+            runner(TASK, buildCache = false).build()
             resolve(GENERATED).shouldNotExist()
 
             val commit = initialCommit()
-            val recovered = runner(TASK, "--continue-on-error", buildCache = false).build()
+            val recovered = runner(TASK, buildCache = false).build()
             recovered.assertConfigurationCacheReused(SUCCESS)
             properties()["git.commit.id"] shouldBe commit.name
         }

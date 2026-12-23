@@ -27,10 +27,10 @@ class CommitIdAbbrevLengthFunctionalTest : StringSpec({
         }
     }
 
-    withData(nameFn = { "rejects abbreviation length $it even with --continue-on-error" }, 1, 41) { invalid ->
+    withData(nameFn = { "rejects abbreviation length $it even with continueOnError enabled" }, 1, 41) { invalid ->
         withProject {
-            configure("gitProperties { commitIdAbbrevLength.set($invalid) }")
-            val failed = runner(TASK, "--continue-on-error").buildAndFail()
+            configure("gitProperties { commitIdAbbrevLength.set($invalid); continueOnError.set(true) }")
+            val failed = runner(TASK).buildAndFail()
             failed.output shouldContain "commitIdAbbrevLength must be between 2 and 40"
         }
     }

@@ -144,8 +144,7 @@ gitProperties {
 ```
 
 The plugin removes any stale output when a read fails. Invalid property names and
-abbreviation lengths still fail the build. For a single run, use
-`./gradlew generateGitProperties --continue-on-error`.
+abbreviation lengths still fail the build.
 
 ## Examples
 
@@ -180,8 +179,8 @@ Use `gitProperties.metadata.closestTag.name.orElse("untagged")` to supply a fall
 when no tag is reachable. With `continueOnError` enabled, a failed Git read also
 leaves the affected providers without a value.
 
-Providers use the extension's repository, branch and abbreviation settings.
-`includeKeys`, `excludeKeys` and overrides on the generation task only affect the file.
+Configure both `generateGitProperties` and the metadata providers through the
+`gitProperties` extension. Only the generated file is filtered by `includeKeys` and `excludeKeys`.
 
 ### Package metadata only in the JAR
 
