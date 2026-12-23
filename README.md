@@ -119,7 +119,7 @@ By default, the plugin includes all [available properties](#available-properties
 | [`includeKeys`](#select-git-properties) | Empty set | Select the keys to generate. An empty set includes all keys. |
 | [`excludeKeys`](#select-git-properties) | Empty set | Omit these keys even if explicitly included. |
 | [`commitIdAbbrevLength`](#select-git-properties) | `7` | Set the prefix length of `git.commit.id.abbrev` (2–40). A prefix may match multiple commits. |
-| [`includeInResources`](#package-metadata-only-in-the-jar) | `true` | Let `processResources` copy the generated file. |
+| [`includeInResources`](#package-metadata-only-in-the-jar) | `true` | Control whether Java resources include `git.properties`. Use a Gradle provider for conditional inclusion. |
 
 ### Select Git properties
 
@@ -238,20 +238,6 @@ tasks.jar {
 ```
 
 Running `test` alone now skips Git generation.
-
-<details>
-<summary>Include metadata only on CI</summary>
-
-If your CI sets `CI=true`, this alternative includes the file in main resources only on CI.
-It replaces both blocks above.
-
-```kotlin
-gitProperties {
-    includeInResources.set(providers.environmentVariable("CI").map { it.toBoolean() }.orElse(false))
-}
-```
-
-</details>
 
 ### Read the commit from code
 
