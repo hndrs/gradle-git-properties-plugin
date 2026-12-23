@@ -1,6 +1,7 @@
 # Running the tests
 
-Run `./gradlew test functionalTest consumerTest` for the full suite.
+Run `./gradlew check` for the unit, functional and consumer tests. The consumer tests
+resolve the plugin from a temporary Maven repository under `build/`.
 
 | What to check | Command |
 | --- | --- |
