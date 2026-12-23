@@ -23,19 +23,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Select which properties to write to `git.properties` with `includeKeys` and `excludeKeys`.
 - Inspect the checkout, branch source and property selection with `gitPropertiesReport`.
 
-### Changed
+### Breaking changes
 
-- **Breaking change** — `GenerateGitPropertiesTask` is now internal. Configure the generator through the
+- `GenerateGitPropertiesTask` is now internal. Configure the generator through the
   [extension](docs/migration.md#configure-the-extension) and use `tasks.named("generateGitProperties")`
   to consume its output. Replace `--continue-on-error` with `continueOnError.set(true)`.
-- **Breaking change** — Replace `--branch-name` with a provider on [`gitProperties.branchName`](docs/migration.md#supply-a-branch-from-the-command-line).
-- **Breaking change** — Gradle 8.14.9 or later is required.
-- **Breaking change** — The Git readers and provider chain are now internal.
+- Replace `--branch-name` with a provider on [`gitProperties.branchName`](docs/migration.md#supply-a-branch-from-the-command-line).
+- Gradle 8.14.9 or later is required.
+- The Git readers and provider chain are now internal.
   `PropertiesFileWriter` and `String.escapeLF()` have been removed.
   Use [metadata providers](README.md#use-git-metadata-in-gradle-tasks) or the generated file instead.
-- **Breaking change** — `generateGitProperties` now writes to `build/generated/resources/git/git.properties`.
+- `generateGitProperties` now writes to `build/generated/resources/git/git.properties`.
   Run `processResources` to populate `build/resources/main/git.properties` in Java projects.
   See the [migration guide](docs/migration.md).
+
+### Changed
+
 - Use the Gradle root project's `.git` by default and respect each project's configured build directory.
 - Base up-to-date checks and build cache keys on the generated content. Changes to excluded properties
   or unrelated files in `.git` no longer invalidate the task.
@@ -60,6 +63,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     - `git.commit.id.abbrev`
     - `git.commit.user.name`
     - `git.commit.user.email`
+    - `git.commit.signed`
     - `git.commit.time`
     - `git.commit.message.short`
     - `git.commit.message.full`
