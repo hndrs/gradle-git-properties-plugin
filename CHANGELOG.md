@@ -5,7 +5,9 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased] (2.0.0)
+## [Unreleased]
+
+## [2.0.0] - 2026-12-23
 
 ### Added
 
@@ -75,6 +77,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - gradle `--configuration-cache` support
 - allows continuing build with `generateGitProperties --continue-on-error` option
 
-[unreleased]: https://github.com/hndrs/gradle-git-properties-plugin/compare/v1.0.0...HEAD
+[unreleased]: https://github.com/hndrs/gradle-git-properties-plugin/compare/v2.0.0...HEAD
+
+[2.0.0]: https://github.com/hndrs/gradle-git-properties-plugin/compare/v1.0.0...v2.0.0
 
 [1.0.0]: https://github.com/hndrs/gradle-git-properties-plugin/compare/7a9a8b9114cea8ce50e2985abe293260b91a5eab...v1.0.0

@@ -73,7 +73,7 @@ to write and escape the selected values.
 
 ## Review what you publish
 
-The default file can now contain tag names, a commit description and a commit count.
+The default file can now contain [tag names, a tag-based identifier and a commit count](../README.md#available-properties).
 CI branch detection also covers more providers. If consumers expect an exact set
 of fields, [select those keys](../README.md#select-git-properties) before publishing.
 

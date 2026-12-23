@@ -37,9 +37,7 @@ as well as [Isolated Projects](#isolated-projects).
 | [Spring Boot packaging](src/TESTING.md#gradle-compatibility) | ✅ Tested with 4.2.1 on Gradle 9.9.4 |
 | [CI branch detection](#branch-detection-on-ci) | 10 providers |
 
-> **2.0.0 is unreleased.** [Try the sample](#try-the-sample) to use it locally.
-> For the published version, see the [1.0.0 README](https://github.com/hndrs/gradle-git-properties-plugin/blob/v1.0.0/README.md).
-> Upgrading an existing build? See the [migration guide](docs/migration.md).
+> Upgrading from 1.0.0? See the [migration guide](docs/migration.md).
 
 ## Quick start
 
@@ -121,7 +119,7 @@ By default, the plugin includes all [available properties](#available-properties
 | [`includeKeys`](#select-git-properties) | Empty set | Select the keys to generate. An empty set includes all keys. |
 | [`excludeKeys`](#select-git-properties) | Empty set | Omit these keys even if explicitly included. |
 | [`commitIdAbbrevLength`](#select-git-properties) | `7` | Set the prefix length of `git.commit.id.abbrev` (2–40). A prefix may match multiple commits. |
-| [`includeInResources`](#package-metadata-only-in-the-jar) | `true` | Let `processResources` copy the generated file. |
+| [`includeInResources`](#package-metadata-only-in-the-jar) | `true` | Control whether Java resources include `git.properties`. Use a Gradle provider for conditional inclusion. |
 
 ### Select Git properties
 
@@ -298,6 +296,7 @@ git.tags=release/v1,stable
 - `git.commit.id.describe` uses one annotated or lightweight tag on HEAD or an ancestor. Tags ahead of HEAD are ignored.
 - `git.closest.tag.name` and `git.closest.tag.commit.count` expose the selected tag and the number of commits since it.
 
+When several tags point to the same commit, JGit may select a different tag from native Git.
 Shallow checkouts may lack the history needed to find a reachable tag.
 
 </details>
