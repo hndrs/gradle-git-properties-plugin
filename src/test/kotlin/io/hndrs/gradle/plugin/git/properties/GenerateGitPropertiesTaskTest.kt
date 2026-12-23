@@ -57,8 +57,9 @@ class GenerateGitPropertiesTaskTest : StringSpec({
     "hostname failure affects only the host in a report and still fails generation" {
         val task = createTaskWithCommit()
         mockkConstructor(BuildHostPropertiesProvider::class) {
-            every { anyConstructed<BuildHostPropertiesProvider>().get() } throws UnknownHostException()
-            Git.open(task.dotGitDirectory.get().asFile).use { git ->
+            val hostFailure = UnknownHostException()
+            every { anyConstructed<BuildHostPropertiesProvider>().get() } throws hostFailure
+            Git.open(task.project.projectDir).use { git ->
                 val snapshot = collectMetadata(git, supportedKeys, 7, "main", partial = true)
                 assertSoftly(snapshot.values) {
                     containsKey("git.build.host") shouldBe false
@@ -66,7 +67,8 @@ class GenerateGitPropertiesTaskTest : StringSpec({
                     containsKey("git.commit.id") shouldBe true
                 }
             }
-            shouldThrow<GradleException> { task.generateGitProperties() }
+            val failure = shouldThrow<RuntimeException> { task.generateGitProperties() }
+            generateSequence<Throwable>(failure) { it.cause }.last() shouldBe hostFailure
         }
     }
 
