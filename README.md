@@ -185,22 +185,19 @@ tasks.jar {
 
 Running `test` alone now skips Git generation.
 
-### Read the commit from Java
+### Read the commit from code
 
-By default, the resource is available both in the JAR and when running from Gradle.
-With JAR-only packaging, this example returns `unknown` when running from Gradle.
+Read `git.properties` from the classpath. With JAR-only packaging, running from
+Gradle returns `unknown` because the resource is only in the packaged JAR.
 
-```java
-import java.io.IOException;
-import java.util.Properties;
+```kotlin
+import java.util.Properties
 
-class BuildInfo {
-    static String commit() throws IOException {
-        var git = new Properties();
-        try (var stream = BuildInfo.class.getResourceAsStream("/git.properties")) {
-            if (stream != null) git.load(stream);
-        }
-        return git.getProperty("git.commit.id", "unknown");
+object BuildInfo {
+    fun commit(): String {
+        val git = Properties()
+        BuildInfo::class.java.getResourceAsStream("/git.properties")?.use { git.load(it) }
+        return git.getProperty("git.commit.id", "unknown")
     }
 }
 ```
