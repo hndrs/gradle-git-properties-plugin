@@ -19,13 +19,24 @@
 Trace a running application back to its Git commit. Package [selected properties](#select-git-properties)
 in your JAR or use [Gradle providers](#use-git-metadata-in-gradle-tasks) in other tasks.
 
+| Version 2.0.0 | Support |
+| --- | --- |
+| [Gradle](.github/workflows/hndrs-gradle-check.yml) | 8.14.9+ |
+| [Java](.github/workflows/hndrs-gradle-check.yml) | 17+ to run Gradle |
+| [Configuration cache](#isolated-projects-and-configuration-cache) | ✅ |
+| [Build cache](#gradle-caching) | ✅ |
+| [Up-to-date checks](#try-the-sample) | ✅ |
+| [Isolated Projects](#isolated-projects-and-configuration-cache) | ✅ |
+| [Spring Boot packaging](src/TESTING.md#gradle-compatibility) | ✅ Tested with 4.2.1 on Gradle 9.9.4 |
+| [CI branch detection](#branch-detection-on-ci) | 10 providers |
+
 > **2.0.0 is unreleased.** [Try the sample](#try-the-sample) to use it locally.
 > For the published version, see the [1.0.0 README](https://github.com/hndrs/gradle-git-properties-plugin/blob/v1.0.0/README.md).
 > Upgrading an existing build? See the [migration guide](docs/migration.md).
 
 ## Quick start
 
-Use Gradle 8.14.9 or later with Java 17 or later. Add the plugin to your application's `build.gradle.kts`.
+Add the plugin to your application's `build.gradle.kts`.
 
 ```kotlin
 plugins {
@@ -133,6 +144,9 @@ tasks.jar {
 Each value is a read-only Gradle `Provider`. Reading it requires neither the Java plugin nor
 `generateGitProperties`. The `includeKeys` and `excludeKeys` filters apply only to the file.
 
+<details>
+<summary>Git metadata providers and types</summary>
+
 | Path under `gitProperties.metadata` | Provided type |
 | --- | --- |
 | `branch`, `remote.originUrl` | `String` |
@@ -147,6 +161,8 @@ Each value is a read-only Gradle `Provider`. Reading it requires neither the Jav
 | `build.host`, `build.user.name`, `build.user.email` | `String` |
 
 For optional values, supply a fallback such as `gitProperties.metadata.closestTag.name.orElse("untagged")`.
+
+</details>
 
 ### Package metadata only in the JAR
 
@@ -186,10 +202,14 @@ class BuildInfo {
 
 ## Available properties
 
-This example shows all supported keys. Missing and blank values are omitted.
-The build user comes from Git configuration, while the commit user is the author.
 The file can include email addresses, commit messages, the remote URL and the build
 machine's hostname. Review the keys before distributing a JAR.
+
+<details>
+<summary>Show all 17 properties</summary>
+
+Missing and blank values are omitted. The build user comes from Git configuration,
+while the commit user is the author.
 
 ```properties
 git.branch=main
@@ -210,6 +230,8 @@ git.commit.user.name=John Smith
 git.remote.origin.url=git@github.com:hndrs/gradle-git-properties-plugin.git
 git.tags=release/v1,stable
 ```
+
+</details>
 
 ## Tags and `git describe`
 
@@ -334,32 +356,6 @@ normalization {
 
 This affects every runtime classpath input in the project. The JAR still contains the current metadata.
 
-## Compatibility
-
-[![Gradle Plugin Portal](https://img.shields.io/gradle-plugin-portal/v/io.hndrs.git-properties?style=flat&logo=gradle&logoColor=white&label=Plugin%20Portal)](https://plugins.gradle.org/plugin/io.hndrs.git-properties)
-[![CI](https://img.shields.io/github/actions/workflow/status/hndrs/gradle-git-properties-plugin/hndrs-gradle-check.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/hndrs/gradle-git-properties-plugin/actions/workflows/hndrs-gradle-check.yml)
-[![Coverage](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fsonarcloud.io%2Fapi%2Fmeasures%2Fcomponent%3Fcomponent%3Dhndrs_gradle-git-properties-plugin%26metricKeys%3Dcoverage%26branch%3Dmain&query=%24.component.measures%5B0%5D.value&suffix=%25&label=Coverage&logo=sonar&logoColor=white&color=brightgreen)](https://sonarcloud.io/dashboard?id=hndrs_gradle-git-properties-plugin&branch=main)
-
-| Version 2.0.0 | Support |
-| --- | --- |
-| Gradle | 8.14.9 or later |
-| Java | 17 or later to run Gradle |
-| Spring Boot | Tested with 4.2.1 on Gradle 9.9.4 |
-| Configuration cache | Reuse the configured build across commits |
-| Build cache | Restore generated files when selected metadata matches |
-| Isolated Projects | Use separate settings and outputs in parallel subprojects |
-
-See the [CI matrix](.github/workflows/hndrs-gradle-check.yml) and [test guide](src/TESTING.md).
-
-## Troubleshooting
-
-| Symptom | What to check |
-| --- | --- |
-| Gradle cannot find `gitProperties` | The extension requires version 2.0.0 or later. See the [1.0.0 instructions](https://github.com/hndrs/gradle-git-properties-plugin/blob/v1.0.0/README.md) for task configuration. |
-| Git metadata cannot be read | Check that the repository has a commit and the [Git directory](#select-the-git-repository) points to the right checkout. |
-| `processResources` reports a duplicate | Remove any extra copy of `git.properties` from `src/main/resources` or custom copy tasks. |
-| The closest tag is missing | Fetch the tag and enough history to reach it from HEAD. A shallow clone may lack either. |
-
 ## Try the sample
 
 The [sample](example/build.gradle.kts) loads the plugin from this checkout. Run these commands from the repository root.
@@ -372,3 +368,21 @@ cat build/resources/main/git.properties
 
 Compare `git.commit.id` with `git rev-parse HEAD`. Run the same Gradle command
 again without changing the checkout to see `generateGitProperties` stay up to date.
+
+<details>
+<summary>Troubleshooting</summary>
+
+| Symptom | What to check |
+| --- | --- |
+| Gradle cannot find `gitProperties` | The extension requires version 2.0.0 or later. See the [1.0.0 instructions](https://github.com/hndrs/gradle-git-properties-plugin/blob/v1.0.0/README.md) for task configuration. |
+| Git metadata cannot be read | Check that the repository has a commit and the [Git directory](#select-the-git-repository) points to the right checkout. |
+| `processResources` reports a duplicate | Remove any extra copy of `git.properties` from `src/main/resources` or custom copy tasks. |
+| The closest tag is missing | Fetch the tag and enough history to reach it from HEAD. A shallow clone may lack either. |
+
+</details>
+
+---
+
+[![Gradle Plugin Portal](https://img.shields.io/gradle-plugin-portal/v/io.hndrs.git-properties?style=flat&logo=gradle&logoColor=white&label=Plugin%20Portal)](https://plugins.gradle.org/plugin/io.hndrs.git-properties)
+[![CI](https://img.shields.io/github/actions/workflow/status/hndrs/gradle-git-properties-plugin/hndrs-gradle-check.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/hndrs/gradle-git-properties-plugin/actions/workflows/hndrs-gradle-check.yml)
+[![Coverage](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fsonarcloud.io%2Fapi%2Fmeasures%2Fcomponent%3Fcomponent%3Dhndrs_gradle-git-properties-plugin%26metricKeys%3Dcoverage%26branch%3Dmain&query=%24.component.measures%5B0%5D.value&suffix=%25&label=Coverage&logo=sonar&logoColor=white&color=brightgreen)](https://sonarcloud.io/dashboard?id=hndrs_gradle-git-properties-plugin&branch=main)
