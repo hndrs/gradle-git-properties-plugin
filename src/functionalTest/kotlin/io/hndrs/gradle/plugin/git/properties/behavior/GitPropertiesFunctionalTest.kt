@@ -79,12 +79,12 @@ class GitPropertiesFunctionalTest : StringSpec({
                 tasks.register('extraGit', io.hndrs.gradle.plugin.git.properties.GenerateGitPropertiesTask) {
                     dotGitDirectory.set(layout.projectDirectory.dir('missing'))
                     output.set(layout.buildDirectory.file('extra/git.properties'))
-                    commitIdAbbrevLength.set(12)
+                    continueOnError.set(providers.gradleProperty('skipFailures').isPresent())
                 }
             """.trimIndent())
 
             runner("extraGit").buildAndFail().output shouldContain "Cannot read Git metadata"
-            runner("extraGit", "--continue-on-error").build().output shouldContain "Skipping Git metadata."
+            runner("extraGit", "-PskipFailures").build().output shouldContain "Skipping Git metadata."
         }
     }
 
@@ -95,11 +95,14 @@ class GitPropertiesFunctionalTest : StringSpec({
         }
     }
 
-    "the command line can enable continuation when the extension disables it" {
+    "the extension allows generation and metadata providers to skip a failed Git read" {
         withProject {
-            configure("gitProperties { continueOnError.set(false) }")
+            configure("""
+                gitProperties { continueOnError.set(true) }
+                assert !gitProperties.metadata.commit.id.isPresent()
+            """.trimIndent())
             repository().close()
-            val result = runner(TASK, "--continue-on-error").build()
+            val result = runner(TASK).build()
             assertSoftly(result) {
                 task(":$TASK")?.outcome shouldBe SUCCESS
                 output shouldContain "Skipping Git metadata."

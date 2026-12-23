@@ -24,6 +24,10 @@ class GitPropertiesPlugin : Plugin<Project> {
             commitIdAbbrevLength.set(extension.commitIdAbbrevLength)
             includeKeys.set(extension.includeKeys)
             excludeKeys.set(extension.excludeKeys)
+
+            // Keep the extension live while preventing task-local overrides.
+            listOf(dotGitDirectory, output, branchName, continueOnError, commitIdAbbrevLength, includeKeys, excludeKeys)
+                .forEach { it.disallowChanges() }
         }
         target.plugins.withType(JavaPlugin::class.java) {
             val output = generate.flatMap { it.output }

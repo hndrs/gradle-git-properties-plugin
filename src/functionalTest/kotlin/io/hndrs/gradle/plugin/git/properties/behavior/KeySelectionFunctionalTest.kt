@@ -52,12 +52,12 @@ class KeySelectionFunctionalTest : StringSpec({
     }
 
     withData(
-        nameFn = { "rejects unknown keys in $it even with --continue-on-error" },
+        nameFn = { "rejects unknown keys in $it even with continueOnError enabled" },
         "includeKeys", "excludeKeys"
     ) { option ->
         withProject {
-            configure("gitProperties { $option.add('git.commit.typo') }")
-            val failure = runner(TASK, "--continue-on-error").buildAndFail()
+            configure("gitProperties { $option.add('git.commit.typo'); continueOnError.set(true) }")
+            val failure = runner(TASK).buildAndFail()
             assertSoftly(failure.output) {
                 this shouldContain "Unknown git.properties keys"
                 this shouldContain "git.commit.typo"

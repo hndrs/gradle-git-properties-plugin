@@ -30,6 +30,23 @@ class GenerateGitPropertiesTaskTest : StringSpec({
         }
     }
 
+    "the built-in task follows late extension changes and rejects local overrides" {
+        val task = createTask()
+        val extension = task.project.extensions.getByType(GitPropertiesExtension::class.java)
+        extension.branchName.set("release")
+        task.branchName.get() shouldBe "release"
+
+        assertSoftly(task) {
+            shouldThrow<IllegalStateException> { branchName.set("other") }
+            shouldThrow<IllegalStateException> { continueOnError.set(true) }
+            shouldThrow<IllegalStateException> { commitIdAbbrevLength.set(12) }
+            shouldThrow<IllegalStateException> { dotGitDirectory.set(project.projectDir) }
+            shouldThrow<IllegalStateException> { output.set(project.file("other.properties")) }
+            shouldThrow<IllegalStateException> { includeKeys.add("git.branch") }
+            shouldThrow<IllegalStateException> { excludeKeys.add("git.branch") }
+        }
+    }
+
     "excluding the build host skips hostname lookup" {
         val task = createTaskWithCommit()
         task.project.extensions.getByType(GitPropertiesExtension::class.java).excludeKeys.add("git.build.host")

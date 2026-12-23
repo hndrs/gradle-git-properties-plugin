@@ -37,7 +37,8 @@ tasks.register<Copy>("collectGitProperties") {
 ## Configure the extension
 
 The [`gitProperties` extension](../README.md#configuration) now exposes all settings.
-You can move existing task settings into this block and remove the task class import.
+Move settings from `tasks.generateGitProperties` into this block. The built-in task
+rejects direct changes to these settings.
 
 ```kotlin
 gitProperties {
@@ -48,8 +49,8 @@ gitProperties {
 }
 ```
 
-Keep only the overrides you need. The `generateGitProperties` task still accepts
-`--continue-on-error`.
+Keep only the overrides you need. Replace `--continue-on-error` with `continueOnError.set(true)`
+to let both generation and metadata providers tolerate missing Git data.
 
 `GenerateGitPropertiesTask` remains public for typed integrations. If you register
 another instance, set its `dotGitDirectory` and give it a separate `output` file.
