@@ -421,6 +421,10 @@ metadata. Leave normalisation disabled if a task uses these properties to determ
 
 ## Compatibility
 
+[![Gradle Plugin Portal](https://img.shields.io/gradle-plugin-portal/v/io.hndrs.git-properties?style=flat&logo=gradle&logoColor=white&label=Plugin%20Portal)](https://plugins.gradle.org/plugin/io.hndrs.git-properties)
+[![CI](https://img.shields.io/github/actions/workflow/status/hndrs/gradle-git-properties-plugin/hndrs-gradle-check.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/hndrs/gradle-git-properties-plugin/actions/workflows/hndrs-gradle-check.yml)
+[![Coverage](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fsonarcloud.io%2Fapi%2Fmeasures%2Fcomponent%3Fcomponent%3Dhndrs_gradle-git-properties-plugin%26metricKeys%3Dcoverage%26branch%3Dmain&query=%24.component.measures%5B0%5D.value&suffix=%25&label=Coverage&logo=sonar&logoColor=white&color=brightgreen)](https://sonarcloud.io/dashboard?id=hndrs_gradle-git-properties-plugin&branch=main)
+
 | Version 2.0.0 | Support |
 | --- | --- |
 | Gradle | 8.14.9 or later |
