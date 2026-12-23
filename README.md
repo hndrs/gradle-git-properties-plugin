@@ -22,7 +22,7 @@
 </p>
 
 Trace a running application back to its Git commit. Package [selected properties](#select-git-properties)
-in your JAR or use [Gradle providers](#use-git-metadata-in-gradle-tasks) in other tasks.
+in your JAR or use [Gradle providers](#access-git-metadata-in-your-build) in other tasks.
 
 | Version 2.0.0 | Support |
 | --- | --- |
@@ -136,9 +136,12 @@ Invalid keys and abbreviation lengths still fail the build.
 
 ## Examples
 
-### Use Git metadata in Gradle tasks
+### Access Git metadata in your build
 
-Include the abbreviated commit ID in the JAR filename, for example `app-1.0-e2f8a7b.jar`.
+`gitProperties.metadata` exposes Git values as read-only Gradle providers. Pass them
+directly to task inputs for publishing, deployment or reporting.
+
+For example, you can include the abbreviated commit ID in a JAR filename such as `app-1.0-e2f8a7b.jar`.
 
 ```kotlin
 tasks.jar {
@@ -146,7 +149,7 @@ tasks.jar {
 }
 ```
 
-Each value is a read-only Gradle `Provider`. Reading it requires neither the Java plugin nor
+Reading these providers requires neither the Java plugin nor
 `generateGitProperties`. The `includeKeys` and `excludeKeys` filters apply only to the file.
 
 <details>
@@ -334,7 +337,7 @@ as an input still tracks the hostname.
 
 ### Isolated Projects and configuration cache
 
-Gradle can reuse the configuration across commits. Pass [providers](#use-git-metadata-in-gradle-tasks)
+Gradle can reuse the configuration across commits. Pass [providers](#access-git-metadata-in-your-build)
 directly to task inputs. Calling `.get()` during configuration or using metadata in output
 filenames can invalidate the configuration cache when values change.
 

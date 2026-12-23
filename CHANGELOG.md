@@ -32,7 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Gradle 8.14.9 or later is required.
 - The Git readers and provider chain are now internal.
   `PropertiesFileWriter` and `String.escapeLF()` have been removed.
-  Use [metadata providers](README.md#use-git-metadata-in-gradle-tasks) or the generated file instead.
+  Use [metadata providers](README.md#access-git-metadata-in-your-build) or the generated file instead.
 - `generateGitProperties` now writes to `build/generated/resources/git/git.properties`.
   Run `processResources` to populate `build/resources/main/git.properties` in Java projects.
   See the [migration guide](docs/migration.md).

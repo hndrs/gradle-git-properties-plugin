@@ -66,7 +66,7 @@ Without `-PgitBranch`, [automatic branch detection](../README.md#branch-detectio
 ## Replace direct imports of implementation classes
 
 Replace imports from `io.hndrs.gradle.plugin.git.properties.data` with
-[metadata providers](../README.md#use-git-metadata-in-gradle-tasks) such as `gitProperties.metadata.commit.id`.
+[metadata providers](../README.md#access-git-metadata-in-your-build) such as `gitProperties.metadata.commit.id`.
 
 If you used `PropertiesFileWriter` or `String.escapeLF()`, use `generateGitProperties`
 to write and escape the selected values.
