@@ -299,7 +299,7 @@ For each provider, the plugin checks these variables from left to right and skip
 | GitHub Actions | `GITHUB_HEAD_REF`, `GITHUB_REF_NAME` |
 | GitLab CI | `CI_MERGE_REQUEST_SOURCE_BRANCH_NAME`, `CI_COMMIT_REF_NAME` |
 | Jenkins | `CHANGE_BRANCH`, `BRANCH_NAME`, `GIT_LOCAL_BRANCH`, `GIT_BRANCH` |
-| TeamCity | `TEAMCITY_BUILD_BRANCH`, `teamcity.build.branch` |
+| TeamCity | `TEAMCITY_BUILD_BRANCH` |
 | Travis CI | `TRAVIS_PULL_REQUEST_BRANCH`, `TRAVIS_BRANCH` |
 
 For pull and merge requests, the plugin prefers the source branch when available.
