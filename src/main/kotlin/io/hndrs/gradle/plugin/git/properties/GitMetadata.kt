@@ -57,12 +57,13 @@ internal class MetadataProviders(
     // Gradle tracks the entire ValueSource result during configuration, before map selects a field.
     inline fun <reified T : Any> value(key: String): Provider<T> = source(key).map { it[key] as T? }
 
-    private fun source(key: String) =
-        providers.of(GitPropertiesSource::class.java) {
+    private fun source(key: String): Provider<Map<String, Any?>> {
+        val values = providers.of(GitPropertiesSource::class.java) {
             parameters.directory.set(extension.dotGitDirectory)
             parameters.continueOnError.set(extension.continueOnError)
             parameters.includeKeys.add(key)
             parameters.commitIdAbbrevLength.set(extension.commitIdAbbrevLength)
-            if (key == GIT_BRANCH) parameters.branch.set(extension.branchName)
         }
+        return if (key == GIT_BRANCH) values.withBranch(extension.branchName) else values
+    }
 }

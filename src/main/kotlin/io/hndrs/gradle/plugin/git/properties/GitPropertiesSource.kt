@@ -11,6 +11,7 @@ import org.gradle.api.GradleException
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.logging.Logging
 import org.gradle.api.provider.Property
+import org.gradle.api.provider.Provider
 import org.gradle.api.provider.SetProperty
 import org.gradle.api.provider.ValueSource
 import org.gradle.api.provider.ValueSourceParameters
@@ -23,7 +24,6 @@ internal val supportedKeys = GitLogPropertiesProvider.supportedKeys + GitConfigP
 internal abstract class GitPropertiesSource : ValueSource<Map<String, Any?>, GitPropertiesSource.Parameters> {
     interface Parameters : ValueSourceParameters {
         val directory: DirectoryProperty
-        val branch: Property<String>
         val commitIdAbbrevLength: Property<Int>
         val includeKeys: SetProperty<String>
         val excludeKeys: SetProperty<String>
@@ -36,8 +36,7 @@ internal abstract class GitPropertiesSource : ValueSource<Map<String, Any?>, Git
         if (keys.isEmpty()) return emptyMap()
 
         return readGit(parameters.directory.get().asFile, parameters.continueOnError.get()) { git ->
-            val branch = if (GitBranchPropertiesProvider.GIT_BRANCH in keys) parameters.branch.orNull else null
-            val metadata = collectMetadata(git, keys, length, branch)
+            val metadata = collectMetadata(git, keys, length, null)
             // Gradle 9.0 cannot serialise Instant in a configuration cache value source.
             metadata.values.mapValues { (_, value) ->
                 if (value is Instant) value.toString() else value
@@ -45,6 +44,13 @@ internal abstract class GitPropertiesSource : ValueSource<Map<String, Any?>, Git
         }
     }
 }
+
+// ValueSource parameters do not carry task dependencies. Keep the branch producer in the provider chain.
+internal fun Provider<Map<String, Any?>>.withBranch(branch: Provider<String>): Provider<Map<String, Any?>> =
+    zip(branch.orElse("")) { values, override ->
+        val key = GitBranchPropertiesProvider.GIT_BRANCH
+        if (key in values && override.isNotBlank()) values + (key to override) else values
+    }
 
 internal fun validatedAbbrevLength(length: Int): Int {
     require(length in 2..40) { "commitIdAbbrevLength must be between 2 and 40, got $length" }

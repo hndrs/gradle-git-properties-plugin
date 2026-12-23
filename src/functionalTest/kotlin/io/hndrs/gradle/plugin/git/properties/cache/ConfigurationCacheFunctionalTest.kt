@@ -22,33 +22,6 @@ import java.io.File
 import java.util.zip.ZipFile
 
 class ConfigurationCacheFunctionalTest : StringSpec({
-    "the report runs the branch producer on cache reuse without scheduling generation" {
-        withProject {
-            initialCommit()
-            configure("""
-                abstract class WriteBranch extends DefaultTask {
-                    @OutputFile abstract RegularFileProperty getBranchFile()
-                    @TaskAction void writeBranch() { branchFile.get().asFile.text = 'from-file' }
-                }
-                def producer = tasks.register('writeBranch', WriteBranch) {
-                    branchFile.set(layout.buildDirectory.file('branch.txt'))
-                }
-                gitProperties {
-                    branchName.set(producer.flatMap { it.branchFile }.map { it.asFile.text })
-                }
-            """.trimIndent())
-            runner("gitPropertiesReport", buildCache = false).build().output shouldContain "from-file"
-            resolve("build/branch.txt").writeText("stale")
-            val result = runner("gitPropertiesReport", buildCache = false).build()
-            assertSoftly(result) {
-                output shouldContain "Configuration cache entry reused"
-                output shouldContain "from-file"
-                task(":writeBranch")?.outcome shouldBe SUCCESS
-                task(":$TASK") shouldBe null
-            }
-        }
-    }
-
     "the report refreshes the branch source and commit when reusing the configuration cache" {
         withProject {
             repository().use { git ->

@@ -5,6 +5,7 @@ import io.hndrs.gradle.plugin.git.properties.TASK
 import io.hndrs.gradle.plugin.git.properties.configure
 import io.hndrs.gradle.plugin.git.properties.git
 import io.hndrs.gradle.plugin.git.properties.initialCommit
+import io.hndrs.gradle.plugin.git.properties.properties
 import io.hndrs.gradle.plugin.git.properties.runner
 import io.hndrs.gradle.plugin.git.properties.withProject
 import io.kotest.assertions.assertSoftly
@@ -18,6 +19,43 @@ import org.gradle.testkit.runner.TaskOutcome.SUCCESS
 import org.gradle.testkit.runner.TaskOutcome.UP_TO_DATE
 
 class MetadataCacheFunctionalTest : StringSpec({
+    withData(
+        nameFn = { "$it runs the branch producer on a clean build and configuration cache reuse" },
+        "gitPropertiesReport", TASK, "recordBranch"
+    ) { consumer ->
+        withProject {
+            initialCommit()
+            configure("""
+                $writeValueTask
+                def producer = tasks.register('writeBranch', WriteValue) {
+                    value.set(providers.environmentVariable('BRANCH_OVERRIDE'))
+                    destination.set(layout.buildDirectory.file('branch.txt'))
+                }
+                gitProperties {
+                    branchName.set(producer.flatMap { it.destination }.map { it.asFile.text })
+                }
+                tasks.register('recordBranch', WriteValue) {
+                    value.set(gitProperties.metadata.branch)
+                    destination.set(layout.buildDirectory.file('recorded.txt'))
+                }
+            """.trimIndent())
+
+            fun build(branch: String) = runner(consumer, environment = mapOf("BRANCH_OVERRIDE" to branch)).build().also {
+                it.task(":writeBranch")?.outcome shouldBe SUCCESS
+                if (consumer != TASK) it.task(":$TASK") shouldBe null
+                when (consumer) {
+                    TASK -> properties()["git.branch"] shouldBe branch
+                    "gitPropertiesReport" -> it.output.replace(Regex(" +"), " ") shouldContain "Branch $branch"
+                    "recordBranch" -> resolve("build/recorded.txt").readText() shouldBe branch
+                }
+            }
+
+            build("first")
+            resolve("build/branch.txt").writeText("stale")
+            build("second").output shouldContain "Configuration cache entry reused"
+        }
+    }
+
     withData(mapOf(
         "unused metadata does not track an excluded build user" to "",
         "referencing a provider without resolving it does not track an excluded build user" to

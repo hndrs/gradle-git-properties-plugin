@@ -33,13 +33,12 @@ class GitPropertiesPlugin : Plugin<Project> {
             group = BasePlugin.BUILD_GROUP
             val values = target.providers.of(GitPropertiesSource::class.java) {
                 parameters.directory.set(extension.dotGitDirectory)
-                parameters.branch.set(extension.branchName)
                 parameters.commitIdAbbrevLength.set(extension.commitIdAbbrevLength)
                 parameters.includeKeys.set(extension.includeKeys)
                 parameters.excludeKeys.set(extension.excludeKeys)
                 parameters.continueOnError.set(extension.continueOnError)
             }
-            contents.set(values.map(::renderProperties))
+            contents.set(values.withBranch(extension.branchName).map(::renderProperties))
             contents.disallowChanges()
             output.set(extension.output)
             output.disallowChanges()

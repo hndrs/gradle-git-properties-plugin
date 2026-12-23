@@ -331,6 +331,10 @@ If both variables are missing or blank, automatic detection still applies.
 The override affects `git.branch` and `gitProperties.metadata.branch`. The commit ID
 always comes from the checked-out commit.
 
+If another task produces the branch name, pass its output provider to `branchName`.
+Use `metadata.branch` as a task input in that case. Gradle may need output paths
+such as a JAR filename before the producing task has run.
+
 ## Inspect Git metadata
 
 Run `./gradlew -q gitPropertiesReport` to see which branch the plugin detected and why.
