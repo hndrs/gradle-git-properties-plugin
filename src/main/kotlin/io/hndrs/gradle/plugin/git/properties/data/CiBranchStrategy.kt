@@ -48,7 +48,7 @@ internal object TeamCity : CiBranchStrategy {
     override val displayName = "TeamCity"
     override val indicators = setOf("TEAMCITY_VERSION")
     override fun resolve(env: BranchLookup) =
-        (env("TEAMCITY_BUILD_BRANCH") ?: env("teamcity.build.branch"))?.takeUnless { it.name == "<default>" }
+        env("TEAMCITY_BUILD_BRANCH")?.takeUnless { it.name == "<default>" }
 }
 
 internal object Bamboo : CiBranchStrategy {

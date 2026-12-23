@@ -42,7 +42,7 @@ internal fun File.runner(
         "CI", "GITHUB_ACTIONS", "GITHUB_HEAD_REF", "GITHUB_REF_NAME",
         "TRAVIS", "TRAVIS_PULL_REQUEST_BRANCH", "TRAVIS_BRANCH", "BRANCH_OVERRIDE",
         "JENKINS_URL", "JOB_NAME", "CHANGE_BRANCH", "BRANCH_NAME", "GIT_LOCAL_BRANCH", "GIT_BRANCH",
-        "TEAMCITY_VERSION", "TEAMCITY_BUILD_BRANCH", "teamcity.build.branch",
+        "TEAMCITY_VERSION", "TEAMCITY_BUILD_BRANCH",
         "bamboo_buildKey", "bamboo_repository_pr_sourceBranch", "bamboo_planRepository_branch",
         "bamboo_planRepository_branchName", "BAMBOO_BUILDKEY", "BAMBOO_PLANREPOSITORY_BRANCH",
         "CIRCLECI", "CIRCLE_BRANCH", "CIRCLE_TAG", "TF_BUILD", "SYSTEM_PULLREQUEST_SOURCEBRANCH", "BUILD_SOURCEBRANCH",
